@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#b5502b"/>
+  <!-- microphone -->
+  <rect x="226" y="64" width="60" height="112" rx="30" fill="#fffdf8"/>
+  <path d="M190 138a66 66 0 0 0 132 0" fill="none" stroke="#fffdf8" stroke-width="16" stroke-linecap="round"/>
+  <path d="M256 204v30" stroke="#fffdf8" stroke-width="16" stroke-linecap="round"/>
+  <!-- open book -->
+  <path d="M256 262c-40-24-92-32-140-28v170c48-4 100 4 140 28z" fill="#fffdf8"/>
+  <path d="M256 262c40-24 92-32 140-28v170c-48-4-100 4-140 28z" fill="#f3dccf"/>
+  <g stroke="#d9a58d" stroke-width="8" stroke-linecap="round">
+    <path d="M146 284l84 12"/><path d="M146 318l84 12"/><path d="M146 352l84 12"/>
+    <path d="M366 284l-84 12"/><path d="M366 318l-84 12"/><path d="M366 352l-84 12"/>
+  </g>
+</svg>

@@ -11,6 +11,14 @@ npm run dev        # open http://localhost:5173 in Chrome or Edge
 
 To build for hosting (GitHub Pages, Netlify, Vercel or any static server): `npm run build`, then upload the `dist/` folder. The microphone only works on **https** or **localhost**.
 
+## On your phone (home-screen icon)
+
+Open the app's address in your phone's browser, then:
+- **Android (Chrome):** menu ⋮ → **Add to Home screen** / **Install app**
+- **iPhone (Safari):** the Share button → **Add to Home Screen**
+
+The icon opens the app full-screen. The app also opens without internet, though dictation still needs internet for speech-to-text. On iPhone, the **Whisper** engine is the more reliable choice.
+
 ## How it works
 
 1. **Book outline** (left sidebar): add a *Bagian* (part), a *Bab* (chapter) or a *Subbab* (section). Double-click a title to rename it, and use ↑ ↓ to reorder. **Kotak Masuk** (Inbox) holds pieces that are not sorted yet.
