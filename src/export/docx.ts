@@ -11,7 +11,7 @@ const HEADINGS = [
 ];
 
 export function buildDocx(blocks: BookBlock[]): Document {
-  const children = blocks.map((b) => {
+  const children = blocks.map((b, i) => {
     const rtl = isArabic(b.text);
     const run = new TextRun({ text: b.text, rightToLeft: rtl, font: rtl ? 'Traditional Arabic' : undefined, size: b.type === 'paragraph' ? 24 : undefined });
     if (b.type === 'paragraph') {
@@ -27,7 +27,8 @@ export function buildDocx(blocks: BookBlock[]): Document {
       heading: b.type === 'title' ? HeadingLevel.TITLE : HEADINGS[Math.min(b.level - 1, 5)],
       bidirectional: rtl,
       alignment: rtl ? AlignmentType.RIGHT : undefined,
-      pageBreakBefore: b.type === 'heading' && b.level === 2,
+      // each chapter on a new page, but never a blank first page
+      pageBreakBefore: i > 0 && b.type === 'heading' && b.level === 2,
     });
   });
   return new Document({ creator: 'Suara Buku', sections: [{ children }] });

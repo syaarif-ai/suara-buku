@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { INBOX, type Section } from '../db';
 import { flattenOutline, numbering } from '../outline';
-import { commandHelp, kindLabel, type Strings } from '../i18n';
+import { kindLabel, type Strings } from '../i18n';
 import type { Settings } from '../settings';
 import type { DictationStatus } from '../useDictation';
 
@@ -19,18 +19,18 @@ interface Props {
 }
 
 export function RecordBar({ status, interim, onStart, onStop, sections, activeId, onTarget, settings, update, t }: Props) {
-  const [help, setHelp] = useState(false);
   const flat = useMemo(() => flattenOutline(sections), [sections]);
   const nums = useMemo(() => numbering(sections), [sections]);
   const recording = status !== 'idle';
   const label = (s: Section) => `${kindLabel(t, s.kind)} ${nums.get(s.id)}${s.title ? ` · ${s.title}` : ''}`;
-  const trigger = settings.lang === 'ar' ? settings.triggerAr : settings.triggerId;
 
   return (
     <footer className={`recordbar ${recording ? 'is-recording' : ''}`}>
       <button
         className="mic"
         onClick={recording ? onStop : onStart}
+        // don't take focus: a tapped title box stays focused so speech fills the title
+        onPointerDown={(e) => e.preventDefault()}
         aria-pressed={recording}
         aria-label={recording ? t.stop : t.record}
         data-testid="mic"
@@ -65,9 +65,7 @@ export function RecordBar({ status, interim, onStart, onStop, sections, activeId
           {status === 'listening' && (interim ? <span className="live">{interim}</span> : <span className="muted">{t.listening}</span>)}
           {status === 'transcribing' && <span className="muted">{t.transcribing}</span>}
           {status === 'idle' && (
-            <span className="muted">
-              {t.commandsTitle}: <q>{trigger} …</q>
-            </span>
+            <strong className="mic-hint">{t.record}</strong>
           )}
         </div>
       </div>
@@ -81,36 +79,8 @@ export function RecordBar({ status, interim, onStart, onStop, sections, activeId
             عربي
           </button>
         </div>
-        <div className="seg" role="group">
-          <button className={settings.engine === 'browser' ? 'on' : ''} onClick={() => update({ engine: 'browser' })}>
-            {t.engineBrowser}
-          </button>
-          <button className={settings.engine === 'whisper' ? 'on' : ''} onClick={() => update({ engine: 'whisper' })}>
-            {t.engineWhisper}
-          </button>
-        </div>
-        <button className="help-btn" onClick={() => setHelp((h) => !h)} aria-expanded={help} title={t.commandsTitle}>
-          ?
-        </button>
       </div>
 
-      {help && (
-        <div className="help-pop" role="dialog" aria-label={t.commandsTitle}>
-          <h3>{t.commandsTitle}</h3>
-          <table>
-            <tbody>
-              {commandHelp[settings.lang].map(([say, does]) => (
-                <tr key={say}>
-                  <td dir="auto">
-                    <q>{say.replace(/^(perintah|أمر)/, trigger)}</q>
-                  </td>
-                  <td>{does}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </footer>
   );
 }

@@ -5,11 +5,11 @@ import { addSection, createBook, renameBook, requestPersistence } from './action
 import { useSettings } from './settings';
 import { kindLabel, strings } from './i18n';
 import { numbering } from './outline';
-import { useDictation, type CommandEvent } from './useDictation';
+import { useDictation } from './useDictation';
 import { Outline } from './components/Outline';
 import { SectionView } from './components/SectionView';
 import { RecordBar } from './components/RecordBar';
-import { ExportPanel, SavePanel, SettingsPanel } from './components/Panels';
+import { ExportPanel, SavePanel, SettingsPanel, WelcomePanel, needsWelcome } from './components/Panels';
 import { useAutosave } from './autosave';
 import { webSpeechSupported } from './speech/webSpeech';
 import { mockEnabled } from './speech/mockEngine';
@@ -42,13 +42,14 @@ export default function App() {
   }, []);
   const [panel, setPanel] = useState<'settings' | 'export' | 'save' | null>(null);
   const [sidebar, setSidebar] = useState(false);
+  const [welcome, setWelcome] = useState(needsWelcome);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
     const id = ++toastId.current;
     setToasts((ts) => [...ts.slice(-1), { id, text, kind }]);
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 2400);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), kind === 'warn' ? 8000 : 2400);
   }, []);
 
   // First run: make a book with one chapter so dictation can start right away.
@@ -88,43 +89,21 @@ export default function App() {
   const autosave = useAutosave(book, t.inbox);
   const fileWarn = autosave.file.state === 'permission' || autosave.file.state === 'error';
 
-  const onCommand = useCallback(
-    (e: CommandEvent) => {
-      const name = e.section
-        ? `${kindLabel(t, e.section.kind)} ${nums.get(e.section.id) ?? ''}${e.section.title ? ` · ${e.section.title}` : ''}`.trim()
-        : '';
-      switch (e.command.type) {
-        case 'goto':
-        case 'gotoId':
-          return e.ok ? toast(`→ ${name}`) : toast(`${t.notFound}: ${'number' in e.command ? `${kindLabel(t, e.command.kind)} ${e.command.number}` : ''}`, 'warn');
-        case 'create':
-          return e.ok ? toast(`＋ ${t.created}: ${e.section?.title || kindLabel(t, e.command.kind)}`) : toast(t.needChapter, 'warn');
-        case 'newParagraph':
-          return toast(`¶ ${t.newParagraphToast}`);
-        case 'deleteLast':
-          return toast(e.ok ? `⌫ ${t.deleted}` : t.notFound, e.ok ? 'ok' : 'warn');
-        case 'inbox':
-          return toast(`→ ${t.inbox}`);
-        case 'stop':
-          return toast(`■ ${t.stop}`);
-      }
-    },
-    [t, nums, toast],
-  );
-
   const onError = useCallback(
     (msg: string) => {
       if (msg === 'unsupported') toast(t.noSpeech, 'warn');
       else if (msg === 'no-key') {
         toast(t.needKey, 'warn');
         setPanel('settings');
-      } else if (msg === 'not-allowed' || msg === 'service-not-allowed') toast('🎙 ✕ mic', 'warn');
+      } else if (msg === 'not-allowed' || msg === 'service-not-allowed') toast(t.micBlocked, 'warn');
+      else if (msg === 'audio-capture') toast(t.micMissing, 'warn');
+      else if (msg === 'network') toast(t.speechNetwork, 'warn');
       else toast(msg, 'warn');
     },
     [t, toast],
   );
 
-  const dict = useDictation({ bookId, sections, activeId, setActiveId, settings, onCommand, onError });
+  const dict = useDictation({ bookId, sections, activeId, settings, onError });
 
   const start = () => {
     if (!mockEnabled() && settings.engine === 'browser' && !webSpeechSupported()) return onError('unsupported');
@@ -260,6 +239,7 @@ export default function App() {
         ))}
       </div>
 
+      {welcome && book && <WelcomePanel autosave={autosave} onDone={() => setWelcome(false)} t={t} />}
       {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={() => setPanel(null)} t={t} />}
       {panel === 'save' && <SavePanel book={book} autosave={autosave} lang={settings.lang} onClose={() => setPanel(null)} t={t} />}
       {panel === 'export' && (

@@ -157,3 +157,17 @@ describe('add-to vs create', () => {
     });
   });
 });
+
+describe('rename by voice', () => {
+  it('"perintah judul …" renames the current section with the rest of the utterance', () => {
+    expect(parseUtterance('ini akhir perintah ganti judul Masa Remaja', ctx)).toMatchObject([
+      { type: 'text', text: 'ini akhir' },
+      { type: 'command', command: { type: 'rename', title: 'Masa Remaja' } },
+    ]);
+  });
+  it('Arabic: "أمر عنوان …"', () => {
+    expect(parseUtterance('أمر العنوان أيام الطفولة', ctx)[0]).toMatchObject({
+      command: { type: 'rename', title: 'أيام الطفولة' },
+    });
+  });
+});

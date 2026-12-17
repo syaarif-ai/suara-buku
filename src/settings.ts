@@ -30,7 +30,8 @@ const KEY = 'suara-buku:settings';
 
 function load(): Settings {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    // engine locked to the free browser engine: Whisper needs a paid API key, too complex for the intended users
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), engine: 'browser' };
   } catch {
     return DEFAULT_SETTINGS;
   }

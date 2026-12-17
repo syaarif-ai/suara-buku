@@ -21,36 +21,16 @@ The icon opens the app full-screen. The app also opens without internet, though 
 
 ## How it works
 
-1. **Book outline** (left sidebar): add a *Bagian* (part), a *Bab* (chapter) or a *Subbab* (section). Double-click a title to rename it, and use ↑ ↓ to reorder. **Kotak Masuk** (Inbox) holds pieces that are not sorted yet.
-2. **Microphone button** (or the space bar): start speaking. Text goes into the place shown under **"Masuk ke"**. You can change that place from the dropdown or with a voice command.
-3. Every spoken piece becomes a card. Click a card to edit it. Use ¶ to start a new paragraph, ↑ ↓ to reorder, ⤓ to merge, **"Pindah ke…"** to move it to another chapter, or drag it onto an item in the sidebar.
-4. **Pratinjau** (Preview) shows the section as finished paragraphs.
-5. **Ekspor** (Export): Markdown, Word (.docx, with RTL paragraphs for Arabic) and a JSON backup. Use **"Pulihkan dari cadangan"** to restore a backup.
+1. **First run on a phone:** the app asks whether to add a home-screen icon, and where to keep a copy of the book (a folder on the phone, or only in the app).
+2. **Book outline** (left sidebar): add a *Bagian* (part), a *Bab* (chapter) or a *Subbab* (section). Double-click a title to rename it, and use ↑ ↓ to reorder. **Kotak Masuk** (Inbox) holds pieces that are not sorted yet.
+3. **Microphone button** (**Mulai bicara**): start speaking. Text goes into the place shown under **"Masuk ke"**; change it from that dropdown or the sidebar. Each new recording starts a new paragraph. There are no voice commands: everything spoken is text.
+4. **Chapter title by voice:** tap the title, press the microphone, say the title.
+5. The section shows as finished paragraphs. **Susun paragraf** (below the text) opens the editing view: click a piece to edit it, ¶ for a new paragraph, ↑ ↓ to reorder, ⤓ to merge, **"Pindah ke…"** to move it to another chapter.
+6. **Ekspor** (Export): pick the whole book or one chapter, then **Word** or **PDF** (via the print dialog). Word/PDF start straight with the text: the Inbox first if it has text, otherwise the first chapter. **Lainnya…** holds Markdown, the JSON backup and **"Pulihkan dari cadangan"**; these always cover the whole book.
 
-## Voice commands
+## Speech engine
 
-Every command starts with a **trigger word**, so ordinary sentences are not mistaken for commands. You can change the trigger words in Pengaturan (Settings).
-
-| Indonesia | العربية | Action |
-|---|---|---|
-| perintah bab tiga / bab 3 | أمر الفصل الثالث / الفصل ٣ | go to chapter 3 |
-| perintah subbab dua | أمر القسم الثاني | go to section 2 of the current chapter |
-| perintah bab Masa Kecil | أمر فصل الطفولة | go to a chapter by its title |
-| perintah bab baru berjudul … | أمر فصل جديد بعنوان … | create a new chapter |
-| perintah subbab baru … | أمر قسم جديد … | create a section in the current chapter |
-| perintah paragraf baru | أمر فقرة جديدة | start a new paragraph |
-| perintah hapus terakhir | أمر احذف الأخير | delete the last piece |
-| perintah kotak masuk | أمر صندوق الوارد | write into the Inbox |
-| perintah berhenti | أمر توقف | stop recording |
-
-- A command can come in the middle of a sentence. Anything spoken after it goes into the new place: *"…itu akhir ceritanya **perintah bab empat** pagi itu hujan"*.
-- Numbers can be spoken as words (*tiga, dua puluh satu, ketiga, الحادي عشر*) or as digits (*3, ٣*).
-- If the trigger word is followed by something that is not a command (*"perintah raja harus ditaati"*), the words are kept as normal text.
-
-## Speech engines
-
-- **Browser** (default): free and live, in Chrome or Edge. Pick the Arabic dialect in Settings.
-- **Whisper**: more accurate, and also works in Firefox and Safari. It needs an OpenAI API key, which is stored only in this browser and sent only to `api.openai.com`. Each piece is sent when you pause.
+The browser's built-in speech recognition (Chrome or Edge), free and live. It needs internet. Pick the Arabic dialect in Settings.
 
 ## Data
 

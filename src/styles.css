@@ -13,7 +13,7 @@
   --radius: 10px;
   --ui: 'Inter', system-ui, -apple-system, 'Segoe UI', 'Noto Naskh Arabic', sans-serif;
   --book: 'Literata', 'Noto Naskh Arabic', Georgia, serif;
-  --bar-h: 92px;
+  --bar-h: 112px;
   color-scheme: light;
 }
 
@@ -22,7 +22,7 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   background: var(--paper);
   color: var(--ink);
-  font: 15px/1.5 var(--ui);
+  font: 17px/1.5 var(--ui);
   -webkit-font-smoothing: antialiased;
 }
 [dir='rtl'] body, .app[dir='rtl'] { font-family: 'Noto Naskh Arabic', var(--ui); }
@@ -89,9 +89,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .ghost {
   border: 1px solid var(--line);
   background: var(--sheet);
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .ghost:hover { border-color: var(--muted); }
 .icon-btn { border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 6px 8px; border-radius: 6px; }
@@ -165,7 +165,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .rename { flex: 1; border: 1px solid var(--accent); border-radius: 6px; padding: 5px 8px; background: var(--sheet); margin: 2px 0; }
 
 /* ---------- main / section ---------- */
-.main { overflow-y: auto; padding: 32px 24px 48px; min-width: 0; }
+/* explicit scrollbar style: Chrome then drops its fading overlay scrollbar that flickers on mouse move */
+.main, .sidebar { scrollbar-width: thin; scrollbar-color: #c9bca8 transparent; }
+.main { overflow-y: auto; scrollbar-gutter: stable; padding: 32px 24px 48px; min-width: 0; }
 .topbar, .recordbar, .sidebar { min-width: 0; }
 .section-view { max-width: 720px; margin: 0 auto; }
 .section-head { margin-bottom: 22px; }
@@ -189,7 +191,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .hint { color: var(--muted); margin: 0 0 8px; font-size: 14px; }
 .section-meta { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--sheet); }
-.seg button { border: 0; background: transparent; padding: 4px 10px; font-size: 13px; color: var(--muted); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; font-size: 16px; color: var(--muted); }
 .seg button.on { background: var(--ink); color: var(--sheet); }
 .empty { color: var(--muted); font-style: italic; border: 1px dashed var(--line); padding: 18px; border-radius: var(--radius); text-align: center; }
 
@@ -255,6 +257,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .prose { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 36px; }
 .prose p { font-family: var(--book); font-size: 18px; line-height: 1.8; margin: 0 0 1em; text-indent: 1.5em; text-align: justify; }
 .prose p:first-child { text-indent: 0; }
+.arrange-toggle { display: block; margin: 18px auto 0; }
 .typer { display: flex; gap: 8px; align-items: flex-end; margin-top: 22px; }
 .typer textarea { border-color: var(--line); font-size: 16px; }
 .typer textarea:focus { border-color: var(--accent); outline: none; }
@@ -273,8 +276,8 @@ button:disabled { opacity: 0.35; cursor: default; }
 .mic {
   position: relative;
   flex: none;
-  width: 64px;
-  height: 64px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   border: 0;
   background: var(--accent);
@@ -295,27 +298,29 @@ button:disabled { opacity: 0.35; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .is-recording .mic-ring { animation: none; opacity: 0.8; } }
 .rb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .target { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.target-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #b9ab98; white-space: nowrap; }
+.target-label { font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: #b9ab98; white-space: nowrap; }
 .target select {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #fff;
   border-radius: 6px;
-  padding: 3px 6px;
+  padding: 6px 8px;
+  font-size: 17px;
   font-weight: 600;
   min-width: 0;
   max-width: 100%;
 }
 .target select option { color: var(--ink); }
 .rb-status { font-family: var(--book); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rb-status .muted { color: #b9ab98; font-family: var(--ui); font-size: 13px; }
+.rb-status .muted { color: #b9ab98; font-family: var(--ui); font-size: 16px; }
+.mic-hint { font-family: var(--ui); font-size: 20px; color: #fff; }
 .rb-status q { color: #f4ece0; }
 .rb-status .live { color: #fff; }
 .rb-controls { display: flex; gap: 8px; align-items: center; }
 .recordbar .seg { background: transparent; border-color: rgba(255, 255, 255, 0.2); }
 .recordbar .seg button { color: #cbbfae; }
 .recordbar .seg button.on { background: #f4ece0; color: var(--ink); }
-.help-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; color: #f4ece0; font-weight: 700; }
+.help-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; color: #f4ece0; font-weight: 700; }
 .help-pop {
   position: absolute;
   bottom: calc(100% + 10px);
@@ -377,6 +382,10 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14p
 .primary:hover { filter: brightness(1.06); }
 .form fieldset > .ghost { align-self: flex-start; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-col { display: flex; flex-direction: column; gap: 10px; }
+.welcome-q { font-size: 20px; font-weight: 600; margin: 0; }
+.welcome .note { font-size: 16px; }
+.welcome .primary, .welcome .ghost { font-size: 18px; padding: 12px 16px; }
 .file-row { display: flex; flex-direction: column; gap: 2px; }
 .file-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .file-state { font-size: 12px; color: var(--muted); min-height: 1.4em; }
@@ -420,3 +429,19 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14p
   .row-count { display: none; }
   .prose { padding: 20px 18px; }
 }
+
+/* ---------- PDF (print) ---------- */
+#print-root { display: none; }
+@media print {
+  body > #root { display: none !important; }
+  html, body { height: auto; background: #fff; }
+  #print-root { display: block; color: #000; font-family: var(--book); }
+  #print-root h2 { font-size: 22pt; margin: 0 0 18pt; }
+  #print-root h3 { font-size: 16pt; margin: 18pt 0 10pt; }
+  #print-root h4, #print-root h5, #print-root h6 { font-size: 13pt; margin: 14pt 0 8pt; }
+  #print-root p { font-size: 12pt; line-height: 1.7; margin: 0 0 8pt; text-align: justify; }
+  #print-root p:dir(rtl) { font-family: 'Noto Naskh Arabic', 'Traditional Arabic', serif; font-size: 15pt; }
+  #print-root .page-break { break-before: page; }
+}
+.export-list .back { align-self: flex-start; }
+.export-step { font-weight: 600; margin: 0 0 4px; }

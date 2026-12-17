@@ -37,7 +37,7 @@ export function createWebSpeechEngine(h: EngineHandlers): SpeechEngine {
     };
     rec.onerror = (e: any) => {
       if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') wanted = false;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || e.error === 'network') wanted = false;
       h.onError(e.error);
     };
     rec.onend = () => {

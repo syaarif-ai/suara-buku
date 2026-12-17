@@ -16,6 +16,12 @@ export function toParagraphs(fragments: Fragment[]): string[] {
 export interface ExportOptions {
   includeInbox?: boolean;
   inboxTitle?: string;
+  /** put the Inbox (if it has text) before the first chapter instead of after the last */
+  inboxFirst?: boolean;
+  /** start with the book title (default true) */
+  title?: boolean;
+  /** only this section and its sub-sections */
+  sectionId?: string;
 }
 
 export interface BookBlock {
@@ -31,18 +37,29 @@ export function bookBlocks(book: Book, sections: Section[], fragments: Fragment[
     if (!bySection.has(f.sectionId)) bySection.set(f.sectionId, []);
     bySection.get(f.sectionId)!.push(f);
   }
-  const blocks: BookBlock[] = [{ type: 'title', text: book.title, level: 1 }];
-  for (const { section, depth } of flattenOutline(sections)) {
-    blocks.push({ type: 'heading', text: section.title || '—', level: Math.min(depth + 2, 6) });
+  const blocks: BookBlock[] = opts.title === false ? [] : [{ type: 'title', text: book.title, level: 1 }];
+  const pushInbox = () => {
+    const inbox = toParagraphs(bySection.get(INBOX) ?? []);
+    if (!inbox.length) return;
+    blocks.push({ type: 'heading', text: opts.inboxTitle ?? 'Inbox', level: 2 });
+    for (const p of inbox) blocks.push({ type: 'paragraph', text: p, level: 0 });
+  };
+  let flat = flattenOutline(sections);
+  let base = 0;
+  if (opts.sectionId) {
+    const i = flat.findIndex((x) => x.section.id === opts.sectionId);
+    if (i < 0) return blocks;
+    base = flat[i].depth;
+    let end = i + 1;
+    while (end < flat.length && flat[end].depth > base) end++;
+    flat = flat.slice(i, end);
+  }
+  if (opts.includeInbox && opts.inboxFirst && !opts.sectionId) pushInbox();
+  for (const { section, depth } of flat) {
+    blocks.push({ type: 'heading', text: section.title || '—', level: Math.min(depth - base + 2, 6) });
     for (const p of toParagraphs(bySection.get(section.id) ?? [])) blocks.push({ type: 'paragraph', text: p, level: 0 });
   }
-  if (opts.includeInbox) {
-    const inbox = toParagraphs(bySection.get(INBOX) ?? []);
-    if (inbox.length) {
-      blocks.push({ type: 'heading', text: opts.inboxTitle ?? 'Inbox', level: 2 });
-      for (const p of inbox) blocks.push({ type: 'paragraph', text: p, level: 0 });
-    }
-  }
+  if (opts.includeInbox && !opts.inboxFirst && !opts.sectionId) pushInbox();
   return blocks;
 }
 

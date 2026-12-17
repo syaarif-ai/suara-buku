@@ -11,6 +11,7 @@ export type Command =
   | { type: 'goto'; kind: SectionKind; number: number }
   | { type: 'gotoId'; sectionId: string }
   | { type: 'create'; kind: SectionKind; title: string }
+  | { type: 'rename'; title: string }
   | { type: 'newParagraph' }
   | { type: 'deleteLast' }
   | { type: 'inbox' }
@@ -116,6 +117,8 @@ function parseCommandAt(
   if (['berhenti', 'stop', 'selesai', 'توقف', 'قف', 'انتهي', 'انهاء'].includes(w0))
     return { command: { type: 'stop' }, consumed: i + 1 - start };
 
+  if (['judul', 'judulnya', 'عنوان'].includes(s0)) return { command: { type: 'rename', title: '' }, consumed: i + 1 - start };
+
   // "sub bab" spoken as two words
   let kind = kindOf(w0);
   let k = i + 1;
@@ -153,7 +156,7 @@ export function parseUtterance(text: string, ctx: ParseContext): Segment[] {
         if (before) segments.push({ type: 'text', text: before });
         let end = i + 1 + parsed.consumed;
         let command = parsed.command;
-        if (command.type === 'create') {
+        if (command.type === 'create' || command.type === 'rename') {
           // the rest of the utterance is the new title
           let t0 = end;
           while (t0 < tokens.length && TITLE_INTRO.has(words[t0])) t0++;

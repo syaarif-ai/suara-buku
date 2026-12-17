@@ -74,6 +74,25 @@ describe('export', () => {
     expect(md).toContain('## Kotak Masuk\n\nCatatan lepas.');
   });
 
+  it('Word/PDF of the whole book: no title, starts with the inbox', () => {
+    const blocks = bookBlocks({ id: 'b', title: 'Buku Saya', createdAt: 0 }, sections, fragments, {
+      title: false, includeInbox: true, inboxFirst: true, inboxTitle: 'Kotak Masuk',
+    });
+    expect(blocks.slice(0, 3).map((b) => b.text)).toEqual(['Kotak Masuk', 'Catatan lepas.', 'Bagian Awal']);
+    expect(blocks.some((b) => b.type === 'title')).toBe(false);
+  });
+
+  it('starts with the first chapter when the inbox is empty', () => {
+    const noInbox = fragments.filter((f) => f.sectionId !== INBOX);
+    const blocks = bookBlocks({ id: 'b', title: 'B', createdAt: 0 }, sections, noInbox, { title: false, includeInbox: true, inboxFirst: true });
+    expect(blocks[0]).toMatchObject({ type: 'heading', text: 'Bagian Awal', level: 2 });
+  });
+
+  it('one chapter: that chapter and its sub-sections only, chapter as top heading', () => {
+    const md = toMarkdown(bookBlocks({ id: 'b', title: 'B', createdAt: 0 }, sections, fragments, { title: false, sectionId: 'c1' }));
+    expect(md).toBe(['## Kampung', 'Aku lahir di desa. Desanya kecil.', 'Paragraf kedua.', '### Masa Kecil'].join('\n\n') + '\n');
+  });
+
   it('builds a valid docx file', async () => {
     const buf = await docxBuffer(bookBlocks({ id: 'b', title: 'Buku Saya', createdAt: 0 }, sections, fragments));
     expect(buf.subarray(0, 2).toString()).toBe('PK');

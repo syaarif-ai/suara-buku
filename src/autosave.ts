@@ -64,7 +64,8 @@ export interface Autosave {
   changedAt: number | null;
   link: FileLink | undefined;
   file: { state: FileState; at: number | null; error: string };
-  chooseFile: (format: FileFormat) => Promise<void>;
+  /** false when the user closed the picker */
+  chooseFile: (format: FileFormat) => Promise<boolean>;
   resume: () => Promise<void>;
   unlink: () => Promise<void>;
 }
@@ -152,7 +153,7 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
 
   const chooseFile = useCallback(
     async (format: FileFormat) => {
-      if (!book) return;
+      if (!book) return false;
       let handle: FileSystemFileHandle;
       try {
         handle = await (window as any).showSaveFilePicker({
@@ -161,10 +162,11 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
           id: 'suara-buku',
         });
       } catch (e: any) {
-        if (e?.name === 'AbortError') return; // user closed the picker
+        if (e?.name === 'AbortError') return false; // user closed the picker
         throw e;
       }
       await db.fileLinks.put({ bookId: book.id, handle, name: handle.name });
+      return true;
     },
     [book],
   );

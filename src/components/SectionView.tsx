@@ -25,7 +25,7 @@ interface Props {
 }
 
 export function SectionView({ bookId, sectionId, sections, fragments, interim, lang, t }: Props) {
-  const [mode, setMode] = useState<'arrange' | 'preview'>('arrange');
+  const [mode, setMode] = useState<'arrange' | 'preview'>('preview');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const nums = useMemo(() => numbering(sections), [sections]);
@@ -64,7 +64,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
               ))}
             </div>
             <input
-              key={section.id}
+              key={`${section.id}:${section.title}`}
               className="section-title"
               dir="auto"
               defaultValue={section.title}
@@ -78,14 +78,6 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
         <div className="section-meta">
           <span>
             {total} {t.words}
-          </span>
-          <span className="seg">
-            <button className={mode === 'arrange' ? 'on' : ''} onClick={() => setMode('arrange')}>
-              {t.editMode}
-            </button>
-            <button className={mode === 'preview' ? 'on' : ''} onClick={() => setMode('preview')}>
-              {t.preview}
-            </button>
           </span>
         </div>
       </header>
@@ -193,6 +185,12 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
             </li>
           )}
         </ol>
+      )}
+
+      {fragments.length > 0 && (
+        <button className="ghost arrange-toggle" onClick={() => setMode(mode === 'preview' ? 'arrange' : 'preview')} data-testid="arrange-toggle">
+          {mode === 'preview' ? t.arrangeParas : t.doneArranging}
+        </button>
       )}
 
       <div className="typer">
