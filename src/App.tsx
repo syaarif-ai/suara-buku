@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, INBOX, type Fragment, type Section } from './db';
-import { addSection, createBook, renameBook, requestPersistence } from './actions';
+import { addSection, createBook, renameBook, requestPersistence, restoreFragment } from './actions';
 import { useSettings } from './settings';
 import { kindLabel, strings } from './i18n';
 import { numbering } from './outline';
@@ -21,6 +21,7 @@ interface Toast {
   id: number;
   text: string;
   kind: 'ok' | 'warn';
+  undo?: () => void;
 }
 
 export default function App() {
@@ -51,10 +52,10 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
-  const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
+  const toast = useCallback((text: string, kind: Toast['kind'] = 'ok', undo?: () => void) => {
     const id = ++toastId.current;
-    setToasts((ts) => [...ts.slice(-1), { id, text, kind }]);
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), kind === 'warn' ? 8000 : 2400);
+    setToasts((ts) => [...ts.slice(-1), { id, text, kind, undo }]);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), kind === 'warn' || undo ? 8000 : 2400);
   }, []);
 
   // First run: make a book with one chapter so dictation can start right away.
@@ -228,6 +229,7 @@ export default function App() {
           interim={dict.status === 'listening' ? dict.interim : ''}
           lang={settings.lang}
           t={t}
+          onDeleted={(f) => toast(t.cardDeleted, 'ok', () => void restoreFragment(f))}
         />
       </main>
 
@@ -247,6 +249,18 @@ export default function App() {
         {toasts.map((x) => (
           <div key={x.id} className={`toast ${x.kind}`} dir="auto" data-testid="toast">
             {x.text}
+            {x.undo && (
+              <button
+                className="toast-undo"
+                onClick={() => {
+                  x.undo!();
+                  setToasts((ts) => ts.filter((y) => y.id !== x.id));
+                }}
+                data-testid="undo"
+              >
+                {t.undo}
+              </button>
+            )}
           </div>
         ))}
       </div>

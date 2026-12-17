@@ -103,8 +103,16 @@ export async function updateFragment(id: string, patch: Partial<Fragment>) {
   await db.fragments.update(id, patch);
 }
 
+/** Delete a fragment; returns it so the caller can offer Undo. */
 export async function deleteFragment(id: string) {
+  const f = await db.fragments.get(id);
   await db.fragments.delete(id);
+  return f;
+}
+
+/** Put a deleted fragment back where it was. */
+export async function restoreFragment(f: Fragment) {
+  await db.fragments.put(f);
 }
 
 /** Move a fragment to the end of another section (or the Inbox). */

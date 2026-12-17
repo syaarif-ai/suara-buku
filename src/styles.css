@@ -263,7 +263,6 @@ button:disabled { opacity: 0.35; cursor: default; }
 .interim-row { border-style: dashed; background: transparent; }
 .prose { padding: 4px 0; }
 .prose p { font-family: var(--book); font-size: 19px; line-height: 1.8; margin: 0 0 1em; text-indent: 1.5em; text-align: justify; white-space: pre-line; }
-.prose p:first-child { text-indent: 0; }
 .arrange-toggle { display: block; margin: 18px auto 0; }
 .typer { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
 .typer-actions { display: flex; justify-content: flex-end; gap: 10px; }
@@ -347,6 +346,8 @@ button:disabled { opacity: 0.35; cursor: default; }
 .toasts { position: fixed; bottom: calc(var(--bar-h) + env(safe-area-inset-bottom) + 14px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 30; pointer-events: none; }
 .toast { background: var(--green); color: white; padding: 8px 14px; border-radius: 99px; font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); animation: rise 0.18s ease-out; }
 .toast.warn { background: var(--warn); }
+.toast-undo { pointer-events: auto; margin-inline-start: 12px; border: 1px solid rgba(255, 255, 255, 0.6); background: transparent; color: #fff; font-weight: 700; font-size: 16px; border-radius: 99px; padding: 6px 14px; min-height: 44px; }
+.toast:has(.toast-undo) { display: flex; align-items: center; font-size: 16px; padding: 6px 6px 6px 16px; }
 @keyframes rise { from { transform: translateY(6px); opacity: 0; } }
 
 /* ---------- modals ---------- */

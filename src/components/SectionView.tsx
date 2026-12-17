@@ -23,9 +23,10 @@ interface Props {
   interim: string;
   lang: Lang;
   t: Strings;
+  onDeleted: (f: Fragment) => void;
 }
 
-export function SectionView({ bookId, sectionId, sections, fragments, interim, lang, t }: Props) {
+export function SectionView({ bookId, sectionId, sections, fragments, interim, lang, t, onDeleted }: Props) {
   const [mode, setMode] = useState<'arrange' | 'preview'>('preview');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -208,7 +209,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                       </option>
                     ))}
                 </select>
-                <button className="danger" title={t.delete} onClick={() => deleteFragment(f.id)}>
+                <button className="danger" title={t.delete} onClick={() => void deleteFragment(f.id).then((gone) => gone && onDeleted(gone))}>
                   ×
                 </button>
               </div>
