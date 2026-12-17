@@ -110,9 +110,9 @@ export async function deleteFragment(id: string) {
   return f;
 }
 
-/** Put a deleted fragment back where it was. */
-export async function restoreFragment(f: Fragment) {
-  await db.fragments.put(f);
+/** Put fragments back exactly as they were before a delete or merge. */
+export async function restoreFragments(list: Fragment[]) {
+  await db.fragments.bulkPut(list);
 }
 
 /** Move a fragment to the end of another section (or the Inbox). */
@@ -165,6 +165,7 @@ export async function mergeWithNext(id: string) {
     await db.fragments.update(id, { text: `${f.text} ${next.text}`.trim() });
     await db.fragments.delete(next.id);
   });
+  return [f, next]; // both as they were, for Undo
 }
 
 export async function requestPersistence() {

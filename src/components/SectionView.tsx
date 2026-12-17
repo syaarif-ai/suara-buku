@@ -23,10 +23,11 @@ interface Props {
   interim: string;
   lang: Lang;
   t: Strings;
-  onDeleted: (f: Fragment) => void;
+  /** a delete or merge happened: offer Undo that puts `before` back */
+  onUndoable: (text: string, before: Fragment[]) => void;
 }
 
-export function SectionView({ bookId, sectionId, sections, fragments, interim, lang, t, onDeleted }: Props) {
+export function SectionView({ bookId, sectionId, sections, fragments, interim, lang, t, onUndoable }: Props) {
   const [mode, setMode] = useState<'arrange' | 'preview'>('preview');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -187,7 +188,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                 <button title={t.moveDown} disabled={paraOf.get(f.id) === lastPara} onClick={() => reorderFragment(f.id, 1)}>
                   ↓
                 </button>
-                <button title={t.merge} disabled={i === fragments.length - 1} onClick={() => mergeWithNext(f.id)}>
+                <button title={t.merge} disabled={i === fragments.length - 1} onClick={() => void mergeWithNext(f.id).then((before) => before && onUndoable(t.cardsMerged, before))}>
                   ⤓
                 </button>
                 <select
@@ -209,7 +210,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                       </option>
                     ))}
                 </select>
-                <button className="danger" title={t.delete} onClick={() => void deleteFragment(f.id).then((gone) => gone && onDeleted(gone))}>
+                <button className="danger" title={t.delete} onClick={() => void deleteFragment(f.id).then((gone) => gone && onUndoable(t.cardDeleted, [gone]))}>
                   ×
                 </button>
               </div>

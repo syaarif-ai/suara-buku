@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, INBOX, type Fragment, type Section } from './db';
-import { addSection, createBook, renameBook, requestPersistence, restoreFragment } from './actions';
+import { addSection, createBook, renameBook, requestPersistence, restoreFragments } from './actions';
 import { useSettings } from './settings';
 import { kindLabel, strings } from './i18n';
 import { numbering } from './outline';
@@ -229,7 +229,7 @@ export default function App() {
           interim={dict.status === 'listening' ? dict.interim : ''}
           lang={settings.lang}
           t={t}
-          onDeleted={(f) => toast(t.cardDeleted, 'ok', () => void restoreFragment(f))}
+          onUndoable={(text, before) => toast(text, 'ok', () => void restoreFragments(before))}
         />
       </main>
 
