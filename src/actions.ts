@@ -126,6 +126,25 @@ export async function reorderFragment(id: string, dir: -1 | 1) {
   });
 }
 
+/** Split a fragment at `pos`: the text after it becomes a new paragraph right below. */
+export async function splitFragment(id: string, text: string, pos: number) {
+  const f = await db.fragments.get(id);
+  if (!f) return;
+  const before = text.slice(0, pos).trim();
+  const after = text.slice(pos).trim();
+  if (!after) return db.fragments.update(id, { text: before });
+  if (!before) return db.fragments.update(id, { text: after, newParagraph: true });
+  const list = await sectionFragments(f.bookId, f.sectionId);
+  const i = list.findIndex((x) => x.id === id);
+  const added: Fragment = { ...f, id: newId(), text: after, newParagraph: true, createdAt: Date.now() };
+  list.splice(i + 1, 0, added);
+  await db.transaction('rw', db.fragments, async () => {
+    await db.fragments.update(id, { text: before });
+    await db.fragments.add({ ...added, order: i + 2 });
+    for (let n = 0; n < list.length; n++) if (list[n] !== added) await db.fragments.update(list[n].id, { order: n + 1 });
+  });
+}
+
 /** Merge a fragment with the one after it. */
 export async function mergeWithNext(id: string) {
   const f = await db.fragments.get(id);

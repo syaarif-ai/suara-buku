@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { INBOX, type Fragment, type Lang, type Section } from '../db';
 import { flattenOutline, numbering, pathTo } from '../outline';
 import {
@@ -7,6 +7,7 @@ import {
   mergeWithNext,
   moveFragment,
   renameSection,
+  splitFragment,
   reorderFragment,
   updateFragment,
 } from '../actions';
@@ -29,6 +30,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
+  const splitting = useRef(false);
   const nums = useMemo(() => numbering(sections), [sections]);
   const flat = useMemo(() => flattenOutline(sections), [sections]);
   const isInbox = sectionId === INBOX;
@@ -127,6 +129,14 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                     defaultValue={f.text}
                     rows={Math.max(2, Math.ceil(f.text.length / 70))}
                     onKeyDown={(e) => {
+                      // Enter splits the paragraph at the cursor; Shift+Enter keeps a plain line break
+                      if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        splitting.current = true;
+                        void splitFragment(f.id, e.currentTarget.value, e.currentTarget.selectionStart);
+                        setEditing(null);
+                        return;
+                      }
                       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                         void updateFragment(f.id, { text: e.currentTarget.value.trim() });
                         setEditing(null);
@@ -134,13 +144,17 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                       if (e.key === 'Escape') setEditing(null);
                     }}
                     onBlur={(e) => {
+                      if (splitting.current) return void (splitting.current = false); // the split already saved it
                       void updateFragment(f.id, { text: e.currentTarget.value.trim() });
                       setEditing(null);
                     }}
                   />
                 </div>
               ) : (
-                <p className="frag-text" dir="auto" onClick={() => setEditing(f.id)} title={t.edit}>
+                <p className="frag-text" dir="auto" onClick={() => {
+                    splitting.current = false; // unmount may skip blur, so clear here
+                    setEditing(f.id);
+                  }} title={t.edit}>
                   {f.text}
                 </p>
               )}
