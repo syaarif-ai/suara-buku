@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { bookBlocks, toMarkdown, toParagraphs } from '../../src/export/markdown';
+import { docxBuffer } from '../../src/export/docx';
+import { findNth, flattenOutline, numbering, parentForNew } from '../../src/outline';
+import { INBOX, type Fragment, type Section } from '../../src/db';
+
+const S = (id: string, kind: Section['kind'], title: string, parentId: string | null, order: number): Section => ({
+  id, bookId: 'b', kind, title, parentId, order,
+});
+const F = (sectionId: string, text: string, order: number, newParagraph = false): Fragment => ({
+  id: `${sectionId}-${order}`, bookId: 'b', sectionId, text, order, newParagraph, lang: 'id', engine: 'browser', createdAt: 0,
+});
+
+const sections = [
+  S('p1', 'part', 'Bagian Awal', null, 1),
+  S('c2', 'chapter', 'Sekolah', 'p1', 2),
+  S('c1', 'chapter', 'Kampung', 'p1', 1),
+  S('s1', 'section', 'Masa Kecil', 'c1', 1),
+  S('c3', 'chapter', 'الطفولة', null, 2),
+];
+
+describe('outline', () => {
+  it('flattens in reading order with depth', () => {
+    expect(flattenOutline(sections).map((n) => `${n.depth}:${n.section.id}`)).toEqual(['0:p1', '1:c1', '2:s1', '1:c2', '0:c3']);
+  });
+  it('numbers chapters across parts', () => {
+    const n = numbering(sections);
+    expect([n.get('c1'), n.get('c2'), n.get('c3'), n.get('s1')]).toEqual([1, 2, 3, 1]);
+  });
+  it('finds the n-th chapter / section', () => {
+    expect(findNth(sections, 'chapter', 3)?.id).toBe('c3');
+    expect(findNth(sections, 'section', 1, 's1')?.id).toBe('s1');
+    expect(findNth(sections, 'chapter', 9)).toBeUndefined();
+  });
+  it('picks a parent for new items', () => {
+    expect(parentForNew(sections, 's1', 'section')).toBe('c1');
+    expect(parentForNew(sections, 'c1', 'chapter')).toBe('p1');
+    expect(parentForNew(sections, null, 'section')).toBeNull();
+  });
+});
+
+describe('export', () => {
+  const fragments = [
+    F('c1', 'Aku lahir di desa.', 1, true),
+    F('c1', 'Desanya kecil.', 2),
+    F('c1', 'Paragraf kedua.', 3, true),
+    F('c3', 'وُلدتُ في القرية.', 1, true),
+    F(INBOX, 'Catatan lepas.', 1, true),
+  ];
+
+  it('joins fragments into paragraphs', () => {
+    expect(toParagraphs(fragments.filter((f) => f.sectionId === 'c1'))).toEqual(['Aku lahir di desa. Desanya kecil.', 'Paragraf kedua.']);
+  });
+
+  it('builds markdown with heading levels from the outline', () => {
+    const md = toMarkdown(bookBlocks({ id: 'b', title: 'Buku Saya', createdAt: 0 }, sections, fragments));
+    expect(md).toBe(
+      [
+        '# Buku Saya',
+        '## Bagian Awal',
+        '### Kampung',
+        'Aku lahir di desa. Desanya kecil.',
+        'Paragraf kedua.',
+        '#### Masa Kecil',
+        '### Sekolah',
+        '## الطفولة',
+        'وُلدتُ في القرية.',
+      ].join('\n\n') + '\n',
+    );
+  });
+
+  it('includes the inbox only when asked', () => {
+    const md = toMarkdown(bookBlocks({ id: 'b', title: 'B', createdAt: 0 }, sections, fragments, { includeInbox: true, inboxTitle: 'Kotak Masuk' }));
+    expect(md).toContain('## Kotak Masuk\n\nCatatan lepas.');
+  });
+
+  it('builds a valid docx file', async () => {
+    const buf = await docxBuffer(bookBlocks({ id: 'b', title: 'Buku Saya', createdAt: 0 }, sections, fragments));
+    expect(buf.subarray(0, 2).toString()).toBe('PK');
+    expect(buf.length).toBeGreaterThan(3000);
+  });
+});

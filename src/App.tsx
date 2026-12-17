@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, INBOX, type Fragment, type Section } from './db';
+import { addSection, createBook, renameBook, requestPersistence } from './actions';
+import { useSettings } from './settings';
+import { kindLabel, strings } from './i18n';
+import { numbering } from './outline';
+import { useDictation, type CommandEvent } from './useDictation';
+import { Outline } from './components/Outline';
+import { SectionView } from './components/SectionView';
+import { RecordBar } from './components/RecordBar';
+import { ExportPanel, SettingsPanel } from './components/Panels';
+import { webSpeechSupported } from './speech/webSpeech';
+import { mockEnabled } from './speech/mockEngine';
+
+const EMPTY_SECTIONS: Section[] = [];
+const EMPTY_FRAGMENTS: Fragment[] = [];
+
+interface Toast {
+  id: number;
+  text: string;
+  kind: 'ok' | 'warn';
+}
+
+export default function App() {
+  const [settings, update] = useSettings();
+  const t = strings[settings.lang];
+  const rtl = settings.lang === 'ar';
+
+  const books = useLiveQuery(() => db.books.orderBy('createdAt').toArray(), []);
+  const bookId = settings.bookId && books?.some((b) => b.id === settings.bookId) ? settings.bookId : (books?.[0]?.id ?? null);
+  const book = books?.find((b) => b.id === bookId);
+  const sectionsQ = useLiveQuery(() => (bookId ? db.sections.where('bookId').equals(bookId).toArray() : []), [bookId]);
+  const sections = sectionsQ ?? EMPTY_SECTIONS;
+  const fragments = useLiveQuery(() => (bookId ? db.fragments.where('bookId').equals(bookId).toArray() : []), [bookId]) ?? EMPTY_FRAGMENTS;
+
+  const [activeId, setActiveIdState] = useState<string>(() => localStorage.getItem('suara-buku:active') ?? INBOX);
+  const setActiveId = useCallback((id: string) => {
+    setActiveIdState(id);
+    localStorage.setItem('suara-buku:active', id);
+  }, []);
+  const [panel, setPanel] = useState<'settings' | 'export' | null>(null);
+  const [sidebar, setSidebar] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+
+  const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
+    const id = ++toastId.current;
+    setToasts((ts) => [...ts.slice(-1), { id, text, kind }]);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 2400);
+  }, []);
+
+  // First run: make a book with one chapter so dictation can start right away.
+  const booting = useRef(false);
+  useEffect(() => {
+    if (books && books.length === 0 && !booting.current) {
+      booting.current = true;
+      void (async () => {
+        const b = await createBook(settings.lang === 'ar' ? 'كتابي' : 'Buku Saya');
+        const ch = await addSection(b.id, 'chapter', '', null);
+        update({ bookId: b.id });
+        setActiveId(ch.id);
+      })();
+    }
+  }, [books, settings.lang, update, setActiveId]);
+
+  useEffect(() => {
+    void requestPersistence();
+  }, []);
+
+  // Keep the active target valid when the book or its sections change.
+  useEffect(() => {
+    if (sectionsQ === undefined || activeId === INBOX) return;
+    if (!sections.some((s) => s.id === activeId)) {
+      const firstReal = sections.length ? sections[0] : null;
+      // a section created a moment ago may not be in the live query yet
+      const timer = setTimeout(() => {
+        void db.sections.get(activeId).then((s) => {
+          if (!s || s.bookId !== bookId) setActiveId(firstReal?.id ?? INBOX);
+        });
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [sectionsQ, sections, activeId, bookId, setActiveId]);
+
+  const nums = useMemo(() => numbering(sections), [sections]);
+
+  const onCommand = useCallback(
+    (e: CommandEvent) => {
+      const name = e.section
+        ? `${kindLabel(t, e.section.kind)} ${nums.get(e.section.id) ?? ''}${e.section.title ? ` · ${e.section.title}` : ''}`.trim()
+        : '';
+      switch (e.command.type) {
+        case 'goto':
+        case 'gotoId':
+          return e.ok ? toast(`→ ${name}`) : toast(`${t.notFound}: ${'number' in e.command ? `${kindLabel(t, e.command.kind)} ${e.command.number}` : ''}`, 'warn');
+        case 'create':
+          return e.ok ? toast(`＋ ${t.created}: ${e.section?.title || kindLabel(t, e.command.kind)}`) : toast(t.needChapter, 'warn');
+        case 'newParagraph':
+          return toast(`¶ ${t.newParagraphToast}`);
+        case 'deleteLast':
+          return toast(e.ok ? `⌫ ${t.deleted}` : t.notFound, e.ok ? 'ok' : 'warn');
+        case 'inbox':
+          return toast(`→ ${t.inbox}`);
+        case 'stop':
+          return toast(`■ ${t.stop}`);
+      }
+    },
+    [t, nums, toast],
+  );
+
+  const onError = useCallback(
+    (msg: string) => {
+      if (msg === 'unsupported') toast(t.noSpeech, 'warn');
+      else if (msg === 'no-key') {
+        toast(t.needKey, 'warn');
+        setPanel('settings');
+      } else if (msg === 'not-allowed' || msg === 'service-not-allowed') toast('🎙 ✕ mic', 'warn');
+      else toast(msg, 'warn');
+    },
+    [t, toast],
+  );
+
+  const dict = useDictation({ bookId, sections, activeId, setActiveId, settings, onCommand, onError });
+
+  const start = () => {
+    if (!mockEnabled() && settings.engine === 'browser' && !webSpeechSupported()) return onError('unsupported');
+    if (!mockEnabled() && settings.engine === 'whisper' && !settings.openaiKey) return onError('no-key');
+    void dict.start();
+  };
+
+  // Space bar toggles recording when not typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.code !== 'Space' || el.closest('input, textarea, select, button, [contenteditable]')) return;
+      e.preventDefault();
+      dict.recording ? dict.stop() : start();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const viewFragments = useMemo(
+    () => fragments.filter((f) => f.sectionId === activeId).sort((a, b) => a.order - b.order),
+    [fragments, activeId],
+  );
+
+  if (!books || !bookId || !book) return <div className="loading">…</div>;
+
+  return (
+    <div className={`app ${sidebar ? 'sidebar-open' : ''}`} dir={rtl ? 'rtl' : 'ltr'} lang={settings.lang}>
+      <header className="topbar">
+        <button className="icon-btn menu-btn" onClick={() => setSidebar((s) => !s)} aria-label={t.outline}>
+          ☰
+        </button>
+        <div className="brand" aria-hidden>
+          <span className="brand-mark">◐</span>
+          <span className="brand-name">{t.appName}</span>
+        </div>
+        <input
+          key={book.id}
+          className="book-title"
+          dir="auto"
+          defaultValue={book.title}
+          aria-label={t.bookTitle}
+          onBlur={(e) => e.currentTarget.value.trim() && renameBook(book.id, e.currentTarget.value.trim())}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        <select
+          className="book-switch"
+          value={book.id}
+          aria-label={t.bookTitle}
+          onChange={async (e) => {
+            if (e.target.value === '__new') {
+              const b = await createBook(t.newBook);
+              const ch = await addSection(b.id, 'chapter', '', null);
+              update({ bookId: b.id });
+              setActiveId(ch.id);
+            } else {
+              update({ bookId: e.target.value });
+              setActiveId(INBOX);
+            }
+          }}
+        >
+          {books.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.title}
+            </option>
+          ))}
+          <option value="__new">＋ {t.newBook}</option>
+        </select>
+        <span className="spacer" />
+        <button className="ghost" onClick={() => setPanel('export')} data-testid="open-export">
+          {t.export}
+        </button>
+        <button className="ghost" onClick={() => setPanel('settings')}>
+          {t.settings}
+        </button>
+      </header>
+
+      <aside className="sidebar">
+        <Outline
+          bookId={bookId}
+          sections={sections}
+          fragments={fragments}
+          activeId={activeId}
+          onSelect={(id) => {
+            setActiveId(id);
+            setSidebar(false);
+          }}
+          t={t}
+        />
+      </aside>
+      {sidebar && <div className="scrim" onClick={() => setSidebar(false)} />}
+
+      <main className="main">
+        <SectionView
+          bookId={bookId}
+          sectionId={activeId}
+          sections={sections}
+          fragments={viewFragments}
+          interim={dict.status === 'listening' ? dict.interim : ''}
+          lang={settings.lang}
+          t={t}
+        />
+      </main>
+
+      <RecordBar
+        status={dict.status}
+        interim={dict.interim}
+        onStart={start}
+        onStop={dict.stop}
+        sections={sections}
+        activeId={activeId}
+        onTarget={setActiveId}
+        settings={settings}
+        update={update}
+        t={t}
+      />
+
+      <div className="toasts" aria-live="polite">
+        {toasts.map((x) => (
+          <div key={x.id} className={`toast ${x.kind}`} dir="auto" data-testid="toast">
+            {x.text}
+          </div>
+        ))}
+      </div>
+
+      {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={() => setPanel(null)} t={t} />}
+      {panel === 'export' && (
+        <ExportPanel
+          book={book}
+          onClose={() => setPanel(null)}
+          onImported={(id) => {
+            update({ bookId: id });
+            setActiveId(INBOX);
+            setPanel(null);
+            toast(t.importDone);
+          }}
+          t={t}
+        />
+      )}
+    </div>
+  );
+}
