@@ -137,7 +137,7 @@ export default function App() {
           ☰
         </button>
         <div className="brand" aria-hidden>
-          <span className="brand-mark">◐</span>
+          <img className="brand-mark" src="./icon.svg" alt="" width="28" height="28" />
           <span className="brand-name">{t.appName}</span>
         </div>
         <input

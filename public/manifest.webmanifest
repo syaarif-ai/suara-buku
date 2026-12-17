@@ -1,6 +1,6 @@
 {
-  "name": "Suara Buku",
-  "short_name": "Suara Buku",
+  "name": "Katabat",
+  "short_name": "Katabat",
   "description": "Tulis buku dengan suara — dikte dalam Bahasa Indonesia atau العربية.",
   "start_url": "./",
   "scope": "./",

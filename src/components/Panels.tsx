@@ -106,7 +106,7 @@ export function ExportPanel({ book, onClose, onImported, t }: { book: Book; onCl
           <>
             <p className="export-step">{t.exportWhat}</p>
             <button onClick={() => setScope('')} data-testid="export-whole">
-              📖 {t.wholeBook}
+              {t.wholeBook}
             </button>
             {chapters.map(({ section: s }) => (
               <button key={s.id} dir="auto" onClick={() => setScope(s.id)} data-testid="export-chapter">
@@ -210,7 +210,7 @@ export function SavePanel({ book, autosave, lang, onClose, t }: { book: Book; au
             <>
               <div className="file-row" data-testid="file-link">
                 <span className="file-name" dir="auto">
-                  📄 {link.name}
+                  {link.name}
                 </span>
                 <span className={`file-state ${file.state}`} data-testid="file-state">
                   {file.state === 'saving'

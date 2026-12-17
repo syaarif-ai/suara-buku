@@ -1,4 +1,4 @@
-# Panduan Suara Buku
+# Panduan Katabat
 
 Menulis buku cukup dengan berbicara.
 

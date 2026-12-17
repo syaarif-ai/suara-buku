@@ -31,7 +31,7 @@ export function buildDocx(blocks: BookBlock[]): Document {
       pageBreakBefore: i > 0 && b.type === 'heading' && b.level === 2,
     });
   });
-  return new Document({ creator: 'Suara Buku', sections: [{ children }] });
+  return new Document({ creator: 'Katabat', sections: [{ children }] });
 }
 
 export const docxBlob = (blocks: BookBlock[]) => Packer.toBlob(buildDocx(blocks));

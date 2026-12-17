@@ -1,4 +1,4 @@
-# Suara Buku: write a book by speaking
+# Katabat: write a book by speaking
 
 A web app for dictating a book in **Bahasa Indonesia** or **العربية**. Each spoken piece goes into the chapter or section you choose, either with a voice command or by picking it by hand.
 

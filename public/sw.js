@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached so the app opens without a connection.
 // Pages are network-first (to get updates); built assets are cache-first (their names change on every build).
-const CACHE = 'suara-buku-v1';
+const CACHE = 'suara-buku-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

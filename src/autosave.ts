@@ -9,7 +9,7 @@ import { download, exportBackup, safeFileName } from './export/json';
 export type FileFormat = 'json' | 'docx' | 'md';
 
 const PICKER_TYPES: Record<FileFormat, { description: string; accept: Record<string, string[]> }> = {
-  json: { description: 'Suara Buku (.json)', accept: { 'application/json': ['.json'] } },
+  json: { description: 'Katabat (.json)', accept: { 'application/json': ['.json'] } },
   docx: {
     description: 'Word (.docx)',
     accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] },

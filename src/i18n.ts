@@ -2,7 +2,7 @@ import type { Lang } from './db';
 import type { SectionKind } from './commands/parser';
 
 const id = {
-  appName: 'Suara Buku',
+  appName: 'Katabat',
   outline: 'Kerangka buku',
   inbox: 'Kotak Masuk',
   inboxHint: 'Potongan yang belum masuk bab mana pun. Pindahkan ke bab dengan menu “Pindah ke”.',
@@ -42,8 +42,8 @@ const id = {
   preview: 'Pratinjau',
   editMode: 'Susun',
   arrangeParas: 'Susun paragraf',
-  welcomeTitle: 'Selamat datang di Suara Buku',
-  welcomeIconQ: 'Pasang ikon Suara Buku di layar utama HP?',
+  welcomeTitle: 'Selamat datang di Katabat',
+  welcomeIconQ: 'Pasang ikon Katabat di layar utama HP?',
   welcomeIconYes: 'Ya, pasang ikon',
   welcomeLater: 'Nanti saja',
   welcomeNext: 'Lanjut',
@@ -125,7 +125,7 @@ const id = {
 type Dict = typeof id;
 
 const ar: Dict = {
-  appName: 'صوت الكتاب',
+  appName: 'Katabat',
   outline: 'هيكل الكتاب',
   inbox: 'صندوق الوارد',
   inboxHint: 'مقاطع لم توضع في أي فصل بعد. انقلها إلى فصل من قائمة «نقل إلى».',
@@ -165,7 +165,7 @@ const ar: Dict = {
   preview: 'معاينة',
   editMode: 'ترتيب',
   arrangeParas: 'ترتيب الفقرات',
-  welcomeTitle: 'مرحباً بك في صوت الكتاب',
+  welcomeTitle: 'مرحباً بك في Katabat',
   welcomeIconQ: 'هل تريد إضافة أيقونة التطبيق إلى الشاشة الرئيسية؟',
   welcomeIconYes: 'نعم، أضف الأيقونة',
   welcomeLater: 'لاحقاً',
