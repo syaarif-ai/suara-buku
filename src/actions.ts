@@ -1,4 +1,5 @@
 import { db, INBOX, newId, type Book, type EngineKind, type Fragment, type Lang, type Section } from './db';
+import { swapParagraph } from './export/markdown';
 import type { SectionKind } from './commands/parser';
 
 export async function createBook(title: string): Promise<Book> {
@@ -117,13 +118,11 @@ export async function moveFragment(id: string, sectionId: string) {
 export async function reorderFragment(id: string, dir: -1 | 1) {
   const f = await db.fragments.get(id);
   if (!f) return;
-  const list = await sectionFragments(f.bookId, f.sectionId);
-  const i = list.findIndex((x) => x.id === id);
-  const j = i + dir;
-  if (j < 0 || j >= list.length) return;
+  // moves the whole paragraph, as the reader sees it, not one dictated sentence
+  const next = swapParagraph(await sectionFragments(f.bookId, f.sectionId), id, dir);
+  if (!next) return;
   await db.transaction('rw', db.fragments, async () => {
-    await db.fragments.update(list[i].id, { order: list[j].order });
-    await db.fragments.update(list[j].id, { order: list[i].order });
+    for (const x of next) await db.fragments.update(x.id, { order: x.order, newParagraph: x.newParagraph });
   });
 }
 

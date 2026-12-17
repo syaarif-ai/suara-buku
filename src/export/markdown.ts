@@ -2,6 +2,26 @@ import { INBOX, type Book, type Fragment, type Section } from '../db';
 import { flattenOutline } from '../outline';
 
 /** Group a section's fragments into paragraphs (fragments join with a space). */
+/** Fragments grouped the way they read: each group is one paragraph. */
+export function paragraphGroups<T extends Pick<Fragment, 'order' | 'newParagraph'>>(fragments: T[]): T[][] {
+  const groups: T[][] = [];
+  for (const f of [...fragments].sort((a, b) => a.order - b.order)) {
+    if (f.newParagraph || !groups.length) groups.push([f]);
+    else groups[groups.length - 1].push(f);
+  }
+  return groups;
+}
+
+/** Swap the paragraph holding fragment `id` with its neighbour; returns the new order, or null at an edge. */
+export function swapParagraph<T extends Pick<Fragment, 'id' | 'order' | 'newParagraph'>>(fragments: T[], id: string, dir: -1 | 1) {
+  const groups = paragraphGroups(fragments);
+  const i = groups.findIndex((g) => g.some((f) => f.id === id));
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= groups.length) return null;
+  [groups[i], groups[j]] = [groups[j], groups[i]];
+  return groups.flatMap((g) => g.map((f, k) => ({ id: f.id, order: 0, newParagraph: k === 0 }))).map((x, n) => ({ ...x, order: n + 1 }));
+}
+
 export function toParagraphs(fragments: Fragment[]): string[] {
   const paras: string[] = [];
   for (const f of [...fragments].sort((a, b) => a.order - b.order)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookBlocks, toMarkdown, toParagraphs } from '../../src/export/markdown';
+import { bookBlocks, swapParagraph, toMarkdown, toParagraphs } from '../../src/export/markdown';
 import { docxBuffer } from '../../src/export/docx';
 import { findNth, flattenOutline, numbering, parentForNew } from '../../src/outline';
 import { INBOX, type Fragment, type Section } from '../../src/db';
@@ -97,5 +97,27 @@ describe('export', () => {
     const buf = await docxBuffer(bookBlocks({ id: 'b', title: 'Buku Saya', createdAt: 0 }, sections, fragments));
     expect(buf.subarray(0, 2).toString()).toBe('PK');
     expect(buf.length).toBeGreaterThan(3000);
+  });
+});
+
+describe('moving paragraphs', () => {
+  const frag = (id: string, order: number, newParagraph: boolean) => ({ id, order, newParagraph });
+  // paragraphs: [a1 a2] [b1] [c1 c2]
+  const list = [frag('a1', 1, true), frag('a2', 2, false), frag('b1', 3, true), frag('c1', 4, true), frag('c2', 5, false)];
+  const read = (xs: { id: string; newParagraph: boolean }[]) => xs.map((x) => (x.newParagraph ? '|' : '') + x.id).join(' ');
+
+  it('moves the whole paragraph up, from any sentence in it', () => {
+    expect(read(swapParagraph(list, 'c2', -1)!)).toBe('|a1 a2 |c1 c2 |b1');
+  });
+  it('moves the whole paragraph down and keeps its sentences together', () => {
+    expect(read(swapParagraph(list, 'a1', 1)!)).toBe('|b1 |a1 a2 |c1 c2');
+  });
+  it('does nothing at the edges', () => {
+    expect(swapParagraph(list, 'a2', -1)).toBeNull();
+    expect(swapParagraph(list, 'c1', 1)).toBeNull();
+  });
+  it('treats a first fragment without the paragraph mark as a paragraph start', () => {
+    const odd = [frag('x', 1, false), frag('y', 2, true)];
+    expect(read(swapParagraph(odd, 'y', -1)!)).toBe('|y |x');
   });
 });

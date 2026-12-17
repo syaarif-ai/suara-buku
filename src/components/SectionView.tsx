@@ -11,7 +11,7 @@ import {
   updateFragment,
 } from '../actions';
 import { kindLabel, type Strings } from '../i18n';
-import { toParagraphs } from '../export/markdown';
+import { paragraphGroups, toParagraphs } from '../export/markdown';
 import { countWords } from './Outline';
 
 interface Props {
@@ -35,6 +35,13 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
   const section = sections.find((s) => s.id === sectionId);
   const path = section ? pathTo(sections, section.id) : [];
   const label = (s: Section) => `${kindLabel(t, s.kind)} ${nums.get(s.id)}`;
+  // paragraph number of each fragment: ↑/↓ move whole paragraphs
+  const paraOf = useMemo(() => {
+    const m = new Map<string, number>();
+    paragraphGroups(fragments).forEach((g, n) => g.forEach((f) => m.set(f.id, n)));
+    return m;
+  }, [fragments]);
+  const lastPara = Math.max(0, ...paraOf.values());
   const total = fragments.reduce((n, f) => n + countWords(f.text), 0);
 
   const submitDraft = async () => {
@@ -145,10 +152,10 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                 >
                   ¶
                 </button>
-                <button title={t.moveUp} disabled={i === 0} onClick={() => reorderFragment(f.id, -1)}>
+                <button title={t.moveUp} disabled={paraOf.get(f.id) === 0} onClick={() => reorderFragment(f.id, -1)}>
                   ↑
                 </button>
-                <button title={t.moveDown} disabled={i === fragments.length - 1} onClick={() => reorderFragment(f.id, 1)}>
+                <button title={t.moveDown} disabled={paraOf.get(f.id) === lastPara} onClick={() => reorderFragment(f.id, 1)}>
                   ↓
                 </button>
                 <button title={t.merge} disabled={i === fragments.length - 1} onClick={() => mergeWithNext(f.id)}>
