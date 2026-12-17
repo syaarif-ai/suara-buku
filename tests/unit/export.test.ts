@@ -121,3 +121,17 @@ describe('moving paragraphs', () => {
     expect(read(swapParagraph(odd, 'y', -1)!)).toBe('|y |x');
   });
 });
+
+describe('line break inside a paragraph', () => {
+  const blocks = [{ type: 'paragraph' as const, text: 'Baris satu\nBaris dua', level: 0 }];
+
+  it('keeps it in Markdown', () => {
+    expect(toMarkdown(blocks)).toBe('Baris satu  \nBaris dua\n');
+  });
+  it('keeps it in Word, with the first line indented', async () => {
+    const { strFromU8, unzipSync } = await import('fflate'); // already installed with docx
+    const xml = strFromU8(unzipSync(new Uint8Array(await docxBuffer(blocks)))['word/document.xml']);
+    expect(xml).toContain('<w:br/>');
+    expect(xml).toContain('w:firstLine="425"');
+  });
+});

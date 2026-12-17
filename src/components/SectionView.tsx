@@ -129,14 +129,6 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                     defaultValue={f.text}
                     rows={Math.max(2, Math.ceil(f.text.length / 70))}
                     onKeyDown={(e) => {
-                      // Enter splits the paragraph at the cursor; Shift+Enter keeps a plain line break
-                      if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        splitting.current = true;
-                        void splitFragment(f.id, e.currentTarget.value, e.currentTarget.selectionStart);
-                        setEditing(null);
-                        return;
-                      }
                       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                         void updateFragment(f.id, { text: e.currentTarget.value.trim() });
                         setEditing(null);
@@ -149,6 +141,28 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                       setEditing(null);
                     }}
                   />
+                  <div className="frag-edit-bar">
+                    <span className="hint">{t.editHint}</span>
+                    {/* keep focus in the box until click; its blur then saves and closes */}
+                    <button
+                      className="ghost"
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        // Enter is a plain line break; this cuts a new, indented paragraph at the cursor
+                        const ta = document.activeElement;
+                        if (!(ta instanceof HTMLTextAreaElement)) return;
+                        splitting.current = true;
+                        void splitFragment(f.id, ta.value, ta.selectionStart);
+                        setEditing(null);
+                      }}
+                      data-testid="split-para"
+                    >
+                      {t.splitPara}
+                    </button>
+                    <button className="primary" onPointerDown={(e) => e.preventDefault()} onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
+                      {t.done}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <p className="frag-text" dir="auto" onClick={() => {

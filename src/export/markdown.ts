@@ -86,7 +86,8 @@ export function bookBlocks(book: Book, sections: Section[], fragments: Fragment[
 export function toMarkdown(blocks: BookBlock[]): string {
   return (
     blocks
-      .map((b) => (b.type === 'paragraph' ? b.text : `${'#'.repeat(b.level)} ${b.text}`))
+      // two trailing spaces keep a line break inside a Markdown paragraph
+      .map((b) => (b.type === 'paragraph' ? b.text.replace(/\n/g, '  \n') : `${'#'.repeat(b.level)} ${b.text}`))
       .join('\n\n') + '\n'
   );
 }

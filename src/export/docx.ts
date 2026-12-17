@@ -15,8 +15,13 @@ export function buildDocx(blocks: BookBlock[]): Document {
     const rtl = isArabic(b.text);
     const run = new TextRun({ text: b.text, rightToLeft: rtl, font: rtl ? 'Traditional Arabic' : undefined, size: b.type === 'paragraph' ? 24 : undefined });
     if (b.type === 'paragraph') {
+      // a line break inside a paragraph: new line, no indent
+      const runs = b.text.split('\n').map(
+        (line, k) => new TextRun({ text: line, break: k ? 1 : 0, rightToLeft: rtl, font: rtl ? 'Traditional Arabic' : undefined, size: 24 }),
+      );
       return new Paragraph({
-        children: [run],
+        children: runs,
+        indent: { firstLine: 425 },
         bidirectional: rtl,
         alignment: rtl ? AlignmentType.RIGHT : AlignmentType.JUSTIFIED,
         spacing: { after: 160, line: 360 },
