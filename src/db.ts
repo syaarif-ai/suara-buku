@@ -35,8 +35,16 @@ export interface Fragment {
   newParagraph: boolean;
 }
 
+/** A file on the device that the book is copied to after every change. */
+export interface FileLink {
+  bookId: string;
+  handle: FileSystemFileHandle;
+  name: string;
+}
+
 class BookDB extends Dexie {
   books!: Table<Book, string>;
+  fileLinks!: Table<FileLink, string>;
   sections!: Table<Section, string>;
   fragments!: Table<Fragment, string>;
 
@@ -47,6 +55,7 @@ class BookDB extends Dexie {
       sections: 'id, bookId, parentId, order',
       fragments: 'id, bookId, sectionId, [bookId+sectionId], order, createdAt',
     });
+    this.version(2).stores({ fileLinks: 'bookId' });
   }
 }
 

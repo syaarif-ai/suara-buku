@@ -9,7 +9,8 @@ import { useDictation, type CommandEvent } from './useDictation';
 import { Outline } from './components/Outline';
 import { SectionView } from './components/SectionView';
 import { RecordBar } from './components/RecordBar';
-import { ExportPanel, SettingsPanel } from './components/Panels';
+import { ExportPanel, SavePanel, SettingsPanel } from './components/Panels';
+import { useAutosave } from './autosave';
 import { webSpeechSupported } from './speech/webSpeech';
 import { mockEnabled } from './speech/mockEngine';
 
@@ -39,7 +40,7 @@ export default function App() {
     setActiveIdState(id);
     localStorage.setItem('suara-buku:active', id);
   }, []);
-  const [panel, setPanel] = useState<'settings' | 'export' | null>(null);
+  const [panel, setPanel] = useState<'settings' | 'export' | 'save' | null>(null);
   const [sidebar, setSidebar] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
@@ -84,6 +85,8 @@ export default function App() {
   }, [sectionsQ, sections, activeId, bookId, setActiveId]);
 
   const nums = useMemo(() => numbering(sections), [sections]);
+  const autosave = useAutosave(book, t.inbox);
+  const fileWarn = autosave.file.state === 'permission' || autosave.file.state === 'error';
 
   const onCommand = useCallback(
     (e: CommandEvent) => {
@@ -191,6 +194,16 @@ export default function App() {
           <option value="__new">＋ {t.newBook}</option>
         </select>
         <span className="spacer" />
+        <button
+          className={`save-chip ${fileWarn ? 'warn' : ''}`}
+          key={autosave.changedAt ?? 0}
+          onClick={() => setPanel('save')}
+          data-testid="save-chip"
+          title={t.savedLocal}
+        >
+          <span aria-hidden>{fileWarn ? '!' : '✓'}</span>
+          <span className="save-label">{fileWarn ? t.filePermission : t.saved}</span>
+        </button>
         <button className="ghost" onClick={() => setPanel('export')} data-testid="open-export">
           {t.export}
         </button>
@@ -248,6 +261,7 @@ export default function App() {
       </div>
 
       {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={() => setPanel(null)} t={t} />}
+      {panel === 'save' && <SavePanel book={book} autosave={autosave} lang={settings.lang} onClose={() => setPanel(null)} t={t} />}
       {panel === 'export' && (
         <ExportPanel
           book={book}

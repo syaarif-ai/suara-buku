@@ -54,7 +54,14 @@ Every command starts with a **trigger word**, so ordinary sentences are not mist
 
 ## Data
 
-The book is stored in this browser's IndexedDB and is not sent to any server. Export a **JSON backup** regularly, or before you switch devices.
+**Autosave:** every change is saved right away in this device's browser storage (IndexedDB). There is no Save button to press; the green **✓ Tersimpan** in the top bar shows that the change is saved. Nothing is sent to a server.
+
+Tap **✓ Tersimpan** to open **Penyimpanan** (Storage):
+
+- **Automatic file copy (Salinan file otomatis):** pick a file location once, for example Documents or Download. After that, the app rewrites the file about 1.5 seconds after each change, and again when you leave the app. Formats: `.json` (restorable), `.docx` or `.md`. This works in Chrome/Edge on a computer and in Chrome 132+ on Android. After the app is reopened, the browser may ask for permission again; the ✓ then turns into a red **!**, so tap it and allow.
+- **Manual copy (Salinan manual):** saves a `.json` backup now. On a phone this opens the share sheet (Files, Drive, WhatsApp…). This is the option to use on iPhone, where Safari can't update a file automatically.
+
+Restore a `.json` with **Ekspor → Pulihkan dari cadangan…**; it is added as a separate book.
 
 ## Tests
 

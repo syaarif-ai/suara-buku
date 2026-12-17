@@ -1,10 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { db, type Book } from '../db';
 import type { Settings } from '../settings';
 import type { Strings } from '../i18n';
 import { bookBlocks, toMarkdown } from '../export/markdown';
 import { docxBlob } from '../export/docx';
 import { download, exportBackup, importBackup, safeFileName } from '../export/json';
+import { fileSaveSupported, formatTime, lastCopyAt, saveCopyNow, formatOf, type Autosave, type FileFormat } from '../autosave';
 
 function Modal({ title, onClose, children, t }: { title: string; onClose: () => void; children: ReactNode; t: Strings }) {
   return (
@@ -136,6 +137,121 @@ export function ExportPanel({ book, onClose, onImported, t }: { book: Book; onCl
             }
           }}
         />
+        {error && <p className="error">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+export function SavePanel({ book, autosave, lang, onClose, t }: { book: Book; autosave: Autosave; lang: string; onClose: () => void; t: Strings }) {
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [format, setFormat] = useState<FileFormat>('json');
+  const [copyAt, setCopyAt] = useState(() => lastCopyAt(book.id));
+  const [error, setError] = useState('');
+  const { link, file, changedAt } = autosave;
+
+  useEffect(() => {
+    void navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
+  }, []);
+
+  const run = (fn: () => Promise<unknown>) => async () => {
+    setError('');
+    try {
+      await fn();
+    } catch (e: any) {
+      setError(e?.message ?? String(e));
+    }
+  };
+
+  return (
+    <Modal title={t.savePanel} onClose={onClose} t={t}>
+      <div className="form save-panel" data-testid="save-panel">
+        <div className="save-ok">
+          <span className="save-check" aria-hidden>
+            ✓
+          </span>
+          <div>
+            <p>{t.savedLocal}</p>
+            {changedAt && (
+              <small>
+                {t.lastChange}: {formatTime(changedAt, lang)}
+              </small>
+            )}
+          </div>
+        </div>
+        {persisted !== null && <p className={persisted ? 'note' : 'note warn-note'}>{persisted ? t.persistedYes : t.persistedNo}</p>}
+
+        <fieldset>
+          <legend>{t.fileTitle}</legend>
+          {!fileSaveSupported() ? (
+            <small>{t.fileUnsupported}</small>
+          ) : link ? (
+            <>
+              <div className="file-row" data-testid="file-link">
+                <span className="file-name" dir="auto">
+                  📄 {link.name}
+                </span>
+                <span className={`file-state ${file.state}`} data-testid="file-state">
+                  {file.state === 'saving'
+                    ? t.fileSaving
+                    : file.state === 'saved' && file.at
+                      ? `✓ ${t.fileSavedAt} ${formatTime(file.at, lang)}`
+                      : file.state === 'error'
+                        ? `${t.fileError}: ${file.error}`
+                        : ''}
+                </span>
+              </div>
+              {file.state === 'permission' && (
+                <>
+                  <button className="primary" onClick={run(autosave.resume)} data-testid="file-resume">
+                    {t.filePermission}
+                  </button>
+                  <small>{t.filePermissionHelp}</small>
+                </>
+              )}
+              <div className="btn-row">
+                <button className="ghost" onClick={run(() => autosave.chooseFile(formatOf(link.name)))}>
+                  {t.changeFile}
+                </button>
+                <button className="ghost" onClick={run(autosave.unlink)} data-testid="file-unlink">
+                  {t.stopFile}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <small>{t.fileHelp}</small>
+              <label>
+                <span>{t.fileFormat}</span>
+                <select value={format} onChange={(e) => setFormat(e.target.value as FileFormat)} data-testid="file-format">
+                  <option value="json">{t.fmtJson}</option>
+                  <option value="docx">{t.fmtDocx}</option>
+                  <option value="md">{t.fmtMd}</option>
+                </select>
+              </label>
+              <button className="primary" onClick={run(() => autosave.chooseFile(format))} data-testid="file-choose">
+                {t.chooseFile}
+              </button>
+            </>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend>{t.copyTitle}</legend>
+          <small>{t.copyHelp}</small>
+          <button
+            className="ghost"
+            data-testid="copy-now"
+            onClick={run(async () => {
+              if (await saveCopyNow(book)) setCopyAt(Date.now());
+            })}
+          >
+            {t.copyNow}
+          </button>
+          <small>
+            {t.lastCopy}: {copyAt ? formatTime(copyAt, lang) : t.never}
+          </small>
+        </fieldset>
         {error && <p className="error">{error}</p>}
       </div>
     </Modal>

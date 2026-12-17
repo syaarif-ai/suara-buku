@@ -123,6 +123,53 @@ await page.waitForSelector('[data-testid=section-view]');
 assert.equal(await page.locator('.inbox-row .badge').innerText(), '1');
 step('book persists across reload (IndexedDB)');
 
+// Auto-saved file. Headless Chromium can't show the system "save as" dialog, so the picker is
+// replaced by one that returns a real file in the browser's private file system (same API).
+await page.addInitScript(() => {
+  window.showSaveFilePicker = async (o) => (await navigator.storage.getDirectory()).getFileHandle(o.suggestedName, { create: true });
+});
+await page.reload();
+await page.waitForSelector('[data-testid=section-view]');
+await page.click('[data-testid=lang-id]');
+await page.waitForFunction(() => document.querySelector('.app')?.getAttribute('dir') === 'ltr');
+const readFile = (name) =>
+  page.evaluate(async (n) => (await (await (await navigator.storage.getDirectory()).getFileHandle(n)).getFile()).text(), name);
+assert.match(await page.locator('[data-testid=save-chip]').innerText(), /Tersimpan/);
+await page.click('[data-testid=save-chip]');
+await page.click('[data-testid=file-choose]');
+await page.waitForFunction(() => document.querySelector('[data-testid=file-state]')?.textContent?.includes('✓'));
+const fileName = (await page.locator('[data-testid=file-link] .file-name').innerText()).replace('📄', '').trim();
+let saved = JSON.parse(await readFile(fileName));
+assert.equal(saved.app, 'suara-buku');
+assert.ok(saved.fragments.some((f) => f.text.startsWith('Hari pertama sekolah')));
+step(`linking a file writes the book to it (${fileName})`);
+
+await page.click('.modal header .icon-btn');
+await page.click('[data-testid=mic]');
+await page.waitForFunction(() => typeof window.__say === 'function');
+await say('kalimat baru yang harus ikut tersimpan');
+await page.click('[data-testid=mic]');
+await page.waitForFunction(
+  async (n) => (await (await (await navigator.storage.getDirectory()).getFileHandle(n)).getFile()).text().then((x) => x.includes('Kalimat baru yang harus ikut tersimpan')),
+  fileName,
+  { timeout: 6000, polling: 300 },
+);
+step('a new change is written to the file automatically');
+
+await page.reload();
+await page.waitForSelector('[data-testid=section-view]');
+await page.click('[data-testid=save-chip]');
+await page.waitForFunction(() => document.querySelector('[data-testid=file-state]')?.textContent?.includes('✓'));
+step('the file link survives a reload and keeps saving');
+
+const [copy] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=copy-now]')]);
+assert.equal(JSON.parse(fs.readFileSync(await copy.path(), 'utf8')).app, 'suara-buku');
+await page.click('[data-testid=file-unlink]');
+await page.waitForSelector('[data-testid=file-choose]');
+if (SHOTS) await page.locator('.modal').screenshot({ path: `${SHOTS}/save-panel.png` });
+await page.click('.modal header .icon-btn');
+step('"save a copy now" downloads a backup; the file link can be removed');
+
 if (SHOTS) {
   const m = await browser.newContext({ ...devices['iPhone 13'] });
   const mp = await m.newPage();
