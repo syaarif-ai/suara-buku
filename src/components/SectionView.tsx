@@ -84,7 +84,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
 
       {fragments.length === 0 && !interim && <p className="empty">{t.emptySection}</p>}
 
-      {mode === 'preview' ? (
+      {fragments.length === 0 && !interim ? null : mode === 'preview' ? (
         <div className="prose">
           {toParagraphs(fragments).map((p, i) => (
             <p key={i} dir="auto">
