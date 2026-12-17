@@ -42,6 +42,11 @@ export default function App() {
   }, []);
   const [panel, setPanel] = useState<'settings' | 'export' | 'save' | null>(null);
   const [sidebar, setSidebar] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const open = (p: 'settings' | 'export' | 'save') => {
+    setMenu(false);
+    setPanel(p);
+  };
   const [welcome, setWelcome] = useState(needsWelcome);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
@@ -173,23 +178,31 @@ export default function App() {
           <option value="__new">＋ {t.newBook}</option>
         </select>
         <span className="spacer" />
-        <button
-          className={`save-chip ${fileWarn ? 'warn' : ''}`}
-          key={autosave.changedAt ?? 0}
-          onClick={() => setPanel('save')}
-          data-testid="save-chip"
-          title={t.savedLocal}
-        >
-          <span aria-hidden>{fileWarn ? '!' : '✓'}</span>
-          <span className="save-label">{fileWarn ? t.filePermission : t.saved}</span>
+        {/* phones: these collapse behind one Menu button */}
+        <button className={`icon-btn more-btn ${fileWarn ? 'warn' : ''}`} onClick={() => setMenu((m) => !m)} aria-expanded={menu} data-testid="more-btn">
+          {fileWarn ? '! ' : ''}
+          {t.menu}
         </button>
-        <button className="ghost" onClick={() => setPanel('export')} data-testid="open-export">
-          {t.export}
-        </button>
-        <button className="ghost" onClick={() => setPanel('settings')}>
-          {t.settings}
-        </button>
+        <div className={`top-actions ${menu ? 'open' : ''}`}>
+          <button
+            className={`save-chip ${fileWarn ? 'warn' : ''}`}
+            key={autosave.changedAt ?? 0}
+            onClick={() => open('save')}
+            data-testid="save-chip"
+            title={t.savedLocal}
+          >
+            <span aria-hidden>{fileWarn ? '!' : '✓'}</span>
+            <span className="save-label">{fileWarn ? t.filePermission : t.saved}</span>
+          </button>
+          <button className="ghost" onClick={() => open('export')} data-testid="open-export">
+            {t.export}
+          </button>
+          <button className="ghost" onClick={() => open('settings')}>
+            {t.settings}
+          </button>
+        </div>
       </header>
+      {menu && <div className="menu-scrim" onClick={() => setMenu(false)} />}
 
       <aside className="sidebar">
         <Outline
@@ -220,7 +233,6 @@ export default function App() {
 
       <RecordBar
         status={dict.status}
-        interim={dict.interim}
         onStart={start}
         onStop={dict.stop}
         sections={sections}

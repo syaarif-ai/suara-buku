@@ -28,6 +28,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
   const [mode, setMode] = useState<'arrange' | 'preview'>('preview');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [typing, setTyping] = useState(false);
   const nums = useMemo(() => numbering(sections), [sections]);
   const flat = useMemo(() => flattenOutline(sections), [sections]);
   const isInbox = sectionId === INBOX;
@@ -41,6 +42,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
     if (!text) return;
     await addFragment({ bookId, sectionId, text, lang, engine: 'manual', newParagraph: true });
     setDraft('');
+    setTyping(false);
   };
 
   return (
@@ -48,7 +50,9 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
       <header className="section-head">
         {isInbox ? (
           <>
-            <div className="crumbs">{t.inbox}</div>
+            <div className="crumbs">
+              {total} {t.words}
+            </div>
             <h1 className="section-title">{t.inbox}</h1>
             <p className="hint">{t.inboxHint}</p>
           </>
@@ -62,6 +66,8 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
                   {p.title && i < path.length - 1 ? ` · ${p.title}` : ''}
                 </span>
               ))}
+              <span className="sep"> · </span>
+              {total} {t.words}
             </div>
             <input
               key={`${section.id}:${section.title}`}
@@ -73,13 +79,9 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
               onBlur={(e) => e.currentTarget.value.trim() !== section.title && renameSection(section.id, e.currentTarget.value.trim())}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             />
+            {!section.title && <p className="hint">{t.titleHint}</p>}
           </>
         ) : null}
-        <div className="section-meta">
-          <span>
-            {total} {t.words}
-          </span>
-        </div>
       </header>
 
       {fragments.length === 0 && !interim && <p className="empty">{t.emptySection}</p>}
@@ -193,21 +195,34 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
         </button>
       )}
 
-      <div className="typer">
-        <textarea
-          dir="auto"
-          value={draft}
-          placeholder={t.typeHere}
-          rows={2}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submitDraft();
-          }}
-        />
-        <button onClick={submitDraft} disabled={!draft.trim()}>
-          {t.add}
+      {typing ? (
+        <div className="typer">
+          <textarea
+            dir="auto"
+            autoFocus
+            value={draft}
+            placeholder={t.typeHere}
+            rows={3}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submitDraft();
+              if (e.key === 'Escape') setTyping(false);
+            }}
+          />
+          <div className="typer-actions">
+            <button className="ghost" onClick={() => setTyping(false)}>
+              {t.cancel}
+            </button>
+            <button className="primary" onClick={submitDraft} disabled={!draft.trim()}>
+              {t.add}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className="link-btn type-open" onClick={() => setTyping(true)} data-testid="type-open">
+          ✎ {t.typeText}
         </button>
-      </div>
+      )}
     </article>
   );
 }
