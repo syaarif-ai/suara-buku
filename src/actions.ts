@@ -37,9 +37,20 @@ export async function renameSection(id: string, title: string) {
   await db.sections.update(id, { title });
 }
 
-/** Delete a section and its children; their fragments move to the Inbox. */
-export async function deleteSection(id: string) {
+/** One Undo step: fragments as they were, plus sections when a chapter was deleted. */
+export type UndoEntry = Fragment[] | { sections: Section[]; fragments: Fragment[] };
+
+export async function restoreUndo(entry: UndoEntry) {
+  if (Array.isArray(entry)) return restoreFragments(entry);
   await db.transaction('rw', db.sections, db.fragments, async () => {
+    await db.sections.bulkPut(entry.sections);
+    await db.fragments.bulkPut(entry.fragments);
+  });
+}
+
+/** Delete a section and its children; their fragments move to the Inbox. Returns what Undo needs. */
+export async function deleteSection(id: string): Promise<UndoEntry> {
+  return db.transaction('rw', db.sections, db.fragments, async () => {
     const all = await db.sections.toArray();
     const doomed = new Set([id]);
     let grew = true;
@@ -50,8 +61,11 @@ export async function deleteSection(id: string) {
         grew = true;
       }
     }
+    const sections = all.filter((s) => doomed.has(s.id));
+    const fragments = await db.fragments.where('sectionId').anyOf([...doomed]).toArray();
     await db.fragments.where('sectionId').anyOf([...doomed]).modify({ sectionId: INBOX });
     await db.sections.bulkDelete([...doomed]);
+    return { sections, fragments };
   });
 }
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { INBOX, type Fragment, type Section } from '../db';
+import type { UndoEntry } from '../actions';
 import { flattenOutline, numbering } from '../outline';
 import { addSection, deleteSection, moveFragment, moveSection, renameSection } from '../actions';
 import { kindLabel, type Strings } from '../i18n';
@@ -12,12 +13,13 @@ interface Props {
   activeId: string;
   /** keepOpen: leave the phone drawer open */
   onSelect: (id: string, keepOpen?: boolean) => void;
+  onUndoable: (text: string, entry: UndoEntry) => void;
   t: Strings;
 }
 
 export const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
-export function Outline({ bookId, sections, fragments, activeId, onSelect, t }: Props) {
+export function Outline({ bookId, sections, fragments, activeId, onSelect, onUndoable, t }: Props) {
   const flat = useMemo(() => flattenOutline(sections), [sections]);
   const nums = useMemo(() => numbering(sections), [sections]);
   const words = useMemo(() => {
@@ -28,6 +30,8 @@ export function Outline({ bookId, sections, fragments, activeId, onSelect, t }: 
   const inboxCount = fragments.filter((f) => f.sectionId === INBOX).length;
   const [editing, setEditing] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
+  // Row tools show only after a long press (or right click), so a stray tap cannot delete a chapter.
+  const [toolsOn, setToolsOn] = useState<string | null>(null);
 
   const add = async (kind: SectionKind, parentId: string | null) => {
     const s = await addSection(bookId, kind, '', parentId);
@@ -82,7 +86,7 @@ export function Outline({ bookId, sections, fragments, activeId, onSelect, t }: 
         {flat.map(({ section: s, depth }) => (
           <li
             key={s.id}
-            className={`outline-item kind-${s.kind} ${activeId === s.id ? 'active' : ''} ${dropOn === s.id ? 'drop' : ''}`}
+            className={`outline-item kind-${s.kind} ${activeId === s.id ? 'active' : ''} ${dropOn === s.id ? 'drop' : ''} ${toolsOn === s.id ? 'open' : ''}`}
             style={{ paddingInlineStart: 8 + depth * 16 }}
             {...dropProps(s.id)}
           >
@@ -102,7 +106,18 @@ export function Outline({ bookId, sections, fragments, activeId, onSelect, t }: 
                 }}
               />
             ) : (
-              <button className="outline-row" onClick={() => onSelect(s.id)} onDoubleClick={() => setEditing(s.id)}>
+              <button
+                className="outline-row"
+                onClick={() => {
+                  setToolsOn(null);
+                  onSelect(s.id);
+                }}
+                onDoubleClick={() => setEditing(s.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault(); // Android fires this on a long press
+                  setToolsOn((o) => (o === s.id ? null : s.id));
+                }}
+              >
                 <span className="row-num">
                   {kindLabel(t, s.kind)} {nums.get(s.id)}
                 </span>
@@ -132,8 +147,10 @@ export function Outline({ bookId, sections, fragments, activeId, onSelect, t }: 
                 title={t.delete}
                 onClick={() => {
                   if (confirm(t.confirmDeleteSection.replace('{t}', s.title || `${kindLabel(t, s.kind)} ${nums.get(s.id)}`))) {
-                    if (activeId === s.id) onSelect(INBOX);
-                    void deleteSection(s.id);
+                    const name = s.title || `${kindLabel(t, s.kind)} ${nums.get(s.id)}`;
+                    if (activeId === s.id) onSelect(INBOX, true);
+                    setToolsOn(null);
+                    void deleteSection(s.id).then((before) => onUndoable(t.sectionDeleted.replace('{t}', name), before));
                   }
                 }}
               >

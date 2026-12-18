@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, INBOX, type Fragment, type Section } from './db';
-import { addSection, createBook, deleteBook, renameBook, requestPersistence, restoreFragments } from './actions';
+import { addSection, createBook, deleteBook, renameBook, requestPersistence, restoreUndo, type UndoEntry } from './actions';
 import { useSettings } from './settings';
 import { kindLabel, strings } from './i18n';
 import { flattenOutline, numbering } from './outline';
@@ -62,9 +62,9 @@ export default function App() {
   // Deletes and merges, newest last; Undo (under the Menu button) puts them back one by one.
   // Kept per book in localStorage so a reload or closing the app does not lose them.
   const undoKey = bookId ? `suara-buku:undo:${bookId}` : null;
-  const [undos, setUndos] = useState<Fragment[][]>([]);
+  const [undos, setUndos] = useState<UndoEntry[]>([]);
   const keepUndos = useCallback(
-    (u: Fragment[][]) => {
+    (u: UndoEntry[]) => {
       try {
         if (undoKey) localStorage.setItem(undoKey, JSON.stringify(u));
       } catch {} // storage full: Undo still works until reload
@@ -73,7 +73,7 @@ export default function App() {
     [undoKey],
   );
   const pushUndo = useCallback(
-    (text: string, before: Fragment[]) => {
+    (text: string, before: UndoEntry) => {
       setUndos((u) => keepUndos([...u, before].slice(-MAX_UNDO)));
       toast(text);
     },
@@ -83,7 +83,7 @@ export default function App() {
     const before = undos[undos.length - 1];
     if (!before) return;
     setUndos((u) => keepUndos(u.slice(0, -1)));
-    void restoreFragments(before).then(() => toast(t.undone));
+    void restoreUndo(before).then(() => toast(t.undone));
   };
 
   // First run: make a book with one chapter so dictation can start right away.
@@ -300,6 +300,7 @@ export default function App() {
             setActiveId(id);
             if (!keepOpen) setSidebar(false);
           }}
+          onUndoable={pushUndo}
           t={t}
         />
       </aside>

@@ -458,7 +458,6 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14p
   .mic { width: 76px; height: 76px; }
   .prose p { text-align: start; } /* justify leaves gaps on narrow screens */
   .recordbar .seg { flex-direction: column; }
-  .row-actions { display: flex; }
   .row-count { display: none; }
 }
 
@@ -481,7 +480,10 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14p
 /* ---------- touch screens: no hover, bigger targets (44px min) ---------- */
 @media (hover: none), (pointer: coarse) {
   .frag-tools { opacity: 1; pointer-events: auto; }
-  .row-actions { display: flex; }
+  /* no hover on touch: tools appear after a long press on the row (.open) */
+  .outline-item:not(.open) .row-actions { display: none; }
+  .outline-item.open .row-actions { display: flex; }
+  .outline-row { -webkit-touch-callout: none; user-select: none; }
   .outline-item .row-count { display: none; }
   .frag-tools button, .row-actions button, .icon-btn, .help-btn { min-width: 44px; min-height: 44px; }
   /* the 44px tools crushed the title to one letter: put them on their own line */
