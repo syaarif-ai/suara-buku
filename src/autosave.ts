@@ -4,9 +4,35 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Book, type FileLink } from './db';
 import { bookBlocks, toMarkdown } from './export/markdown';
 import { docxBlob } from './export/docx';
-import { download, exportBackup, safeFileName } from './export/json';
+import { download, exportBackup, importBackup, safeFileName } from './export/json';
+import { Kataba, blobToBase64, isNative } from './native';
 
 export type FileFormat = 'json' | 'docx' | 'md';
+
+const PICKER_MIME: Record<FileFormat, string> = {
+  json: 'application/json',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  md: 'text/markdown',
+};
+
+/**
+ * Android app: open a book file saved earlier (a .json backup), load it as a book and keep saving to it.
+ * Returns the new book's id, or null when the user closed the picker.
+ */
+export async function openBookFile(): Promise<string | null> {
+  const r = await Kataba.pickFile({ mode: 'open', mime: '*/*' });
+  if (r.cancelled || !r.uri) return null;
+  const { text } = await Kataba.readText({ uri: r.uri });
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('Bukan file buku Katabat (.json)');
+  }
+  const bookId = await importBackup(data);
+  await db.fileLinks.put({ bookId, uri: r.uri, name: r.name ?? r.uri });
+  return bookId;
+}
 
 const PICKER_TYPES: Record<FileFormat, { description: string; accept: Record<string, string[]> }> = {
   json: { description: 'Katabat (.json)', accept: { 'application/json': ['.json'] } },
@@ -18,7 +44,7 @@ const PICKER_TYPES: Record<FileFormat, { description: string; accept: Record<str
 };
 
 /** Browsers that can keep writing to a file the user picked (Chrome/Edge on desktop, Chrome 132+ on Android). */
-export const fileSaveSupported = () => typeof window !== 'undefined' && 'showSaveFilePicker' in window;
+export const fileSaveSupported = () => isNative() || (typeof window !== 'undefined' && 'showSaveFilePicker' in window);
 
 export const formatOf = (name: string): FileFormat =>
   /\.docx$/i.test(name) ? 'docx' : /\.(md|markdown|txt)$/i.test(name) ? 'md' : 'json';
@@ -46,8 +72,10 @@ type PermissionHandle = FileSystemFileHandle & {
   requestPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState>;
 };
 
-async function canWrite(handle: FileSystemFileHandle, ask: boolean) {
-  const h = handle as PermissionHandle;
+async function canWrite(l: FileLink, ask: boolean) {
+  if (l.uri) return (await Kataba.hasAccess({ uri: l.uri })).access;
+  const h = l.handle as PermissionHandle;
+  if (!h) return false;
   if (!h.queryPermission) return true;
   if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted') return true;
   return ask && !!h.requestPermission && (await h.requestPermission({ mode: 'readwrite' })) === 'granted';
@@ -100,7 +128,7 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
     if (!l) return;
     running.current = (async () => {
       try {
-        if (!(await canWrite(l.handle, ask))) {
+        if (!(await canWrite(l, ask))) {
           setFile((f) => ({ ...f, state: 'permission' }));
           return;
         }
@@ -109,10 +137,14 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
         setFile((f) => ({ ...f, state: 'saving' }));
         const blob = await bookFile(l.bookId, formatOf(l.name), titleRef.current);
         // keepExistingData: opening the file must not empty it, or a reload mid-write leaves 0 bytes (seen on Android)
-        const w = await l.handle.createWritable({ keepExistingData: true });
-        await w.write({ type: 'write', position: 0, data: blob });
-        await w.truncate(blob.size);
-        await w.close();
+        if (l.uri) {
+          await Kataba.writeFile({ uri: l.uri, data: await blobToBase64(blob) });
+        } else {
+          const w = await l.handle!.createWritable({ keepExistingData: true });
+          await w.write({ type: 'write', position: 0, data: blob });
+          await w.truncate(blob.size);
+          await w.close();
+        }
         setFile({ state: 'saved', at: Date.now(), error: '' });
       } catch (e: any) {
         setFile((f) => ({ ...f, state: 'error', error: e?.message ?? String(e) }));
@@ -133,7 +165,7 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
       return;
     }
     void flush();
-  }, [link?.bookId, link?.handle, flush]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [link?.bookId, link?.handle, link?.uri, flush]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onChange = (parts: Record<string, unknown>) => {
@@ -158,6 +190,12 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
   const chooseFile = useCallback(
     async (format: FileFormat) => {
       if (!book) return false;
+      if (isNative()) {
+        const r = await Kataba.pickFile({ mode: 'create', name: `${safeFileName(book.title)}.${format}`, mime: PICKER_MIME[format] });
+        if (r.cancelled || !r.uri) return false;
+        await db.fileLinks.put({ bookId: book.id, uri: r.uri, name: r.name ?? r.uri });
+        return true;
+      }
       let handle: FileSystemFileHandle;
       try {
         handle = await (window as any).showSaveFilePicker({

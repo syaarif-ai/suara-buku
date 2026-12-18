@@ -38,7 +38,10 @@ export interface Fragment {
 /** A file on the device that the book is copied to after every change. */
 export interface FileLink {
   bookId: string;
-  handle: FileSystemFileHandle;
+  /** browser file (Chrome) */
+  handle?: FileSystemFileHandle;
+  /** Android app: content:// address the app keeps write permission for */
+  uri?: string;
   name: string;
 }
 

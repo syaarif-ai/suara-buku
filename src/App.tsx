@@ -13,6 +13,7 @@ import { ExportPanel, SavePanel, SettingsPanel, WelcomePanel, needsWelcome } fro
 import { useAutosave } from './autosave';
 import { webSpeechSupported } from './speech/webSpeech';
 import { mockEnabled } from './speech/mockEngine';
+import { nativeSpeech } from './speech/nativeAndroid';
 
 const EMPTY_SECTIONS: Section[] = [];
 const EMPTY_FRAGMENTS: Fragment[] = [];
@@ -72,13 +73,20 @@ export default function App() {
     },
     [undoKey],
   );
+  // The "Undo" label shows for 5 s after each new step, then shrinks to an icon with the count.
+  const [undoWide, setUndoWide] = useState(false);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>();
   const pushUndo = useCallback(
     (text: string, before: UndoEntry) => {
       setUndos((u) => keepUndos([...u, before].slice(-MAX_UNDO)));
       toast(text);
+      setUndoWide(true);
+      clearTimeout(undoTimer.current);
+      undoTimer.current = setTimeout(() => setUndoWide(false), 5000);
     },
     [toast, keepUndos],
   );
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
   const undo = () => {
     const before = undos[undos.length - 1];
     if (!before) return;
@@ -149,8 +157,13 @@ export default function App() {
 
   const dict = useDictation({ bookId, sections, activeId, settings, onError });
 
+  const onOpened = (id: string) => {
+    void openBook(id);
+    toast(t.openedFile);
+  };
+
   const start = () => {
-    if (!mockEnabled() && settings.engine === 'browser' && !webSpeechSupported()) return onError('unsupported');
+    if (!mockEnabled() && !nativeSpeech() && settings.engine === 'browser' && !webSpeechSupported()) return onError('unsupported');
     if (!mockEnabled() && settings.engine === 'whisper' && !settings.openaiKey) return onError('no-key');
     void dict.start();
   };
@@ -259,6 +272,19 @@ export default function App() {
           <option value="__delete">× {t.deleteBook}</option>
         </select>
         <span className="spacer" />
+        {undos.length > 0 && (
+          <button
+            className={`undo-btn ${undoWide ? 'wide' : ''}`}
+            onClick={undo}
+            data-testid="undo"
+            title={`${t.undo} (${undos.length})`}
+            aria-label={`${t.undo} (${undos.length})`}
+          >
+            <span aria-hidden>↶</span>
+            {undoWide && <span className="undo-label">{t.undo}</span>}
+            <span className="undo-count">{undos.length}</span>
+          </button>
+        )}
         {/* phones: these collapse behind one Menu button */}
         <button className={`icon-btn more-btn ${fileWarn ? 'warn' : ''}`} onClick={() => setMenu((m) => !m)} aria-expanded={menu} data-testid="more-btn">
           {fileWarn ? '! ' : ''}
@@ -284,11 +310,6 @@ export default function App() {
         </div>
       </header>
       {menu && <div className="menu-scrim" onClick={() => setMenu(false)} />}
-      {undos.length > 0 && (
-        <button className="undo-btn" onClick={undo} data-testid="undo" title={`${t.undo} (${undos.length})`}>
-          ↶ {t.undo} <span className="undo-count">{undos.length}</span>
-        </button>
-      )}
 
       <aside className="sidebar">
         <Outline
@@ -340,9 +361,21 @@ export default function App() {
         ))}
       </div>
 
-      {welcome && book && <WelcomePanel autosave={autosave} onDone={() => setWelcome(false)} t={t} />}
+      {welcome && book && <WelcomePanel autosave={autosave} onDone={() => setWelcome(false)} onOpened={onOpened} t={t} />}
       {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={() => setPanel(null)} t={t} />}
-      {panel === 'save' && <SavePanel book={book} autosave={autosave} lang={settings.lang} onClose={() => setPanel(null)} t={t} />}
+      {panel === 'save' && (
+        <SavePanel
+          book={book}
+          autosave={autosave}
+          lang={settings.lang}
+          onClose={() => setPanel(null)}
+          onOpened={(id) => {
+            setPanel(null);
+            onOpened(id);
+          }}
+          t={t}
+        />
+      )}
       {panel === 'export' && (
         <ExportPanel
           book={book}

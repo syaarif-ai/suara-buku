@@ -87,8 +87,10 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
   const lastPara = Math.max(0, ...paraOf.values());
   const total = fragments.reduce((n, f) => n + countWords(f.text), 0);
 
-  // Hold a card to edit it; swipe it sideways (touch) to delete it.
-  const press = useRef<{ id: string; x: number; y: number; dx: number; swiping: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // Hold a card to edit it; swipe it sideways to delete it. With a mouse only a swipe away from
+  // the outline deletes: a drag toward it is the native drag that files the card in a section.
+  const press = useRef<{ id: string; x: number; y: number; dx: number; dy: number; swiping: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const awayFromOutline = (el: HTMLElement, dx: number, dy: number) => dx * (getComputedStyle(el).direction === 'rtl' ? -1 : 1) > Math.abs(dy);
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
   const startEdit = (id: string) => {
     splitting.current = false; // unmount may skip blur, so clear here
@@ -120,6 +122,7 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
         x: e.clientX,
         y: e.clientY,
         dx: 0,
+        dy: 0,
         swiping: false,
         timer: setTimeout(() => {
           press.current = null;
@@ -134,9 +137,12 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       if (!p.swiping) {
+        p.dx = dx;
+        p.dy = dy; // read by onDragStart, which fires before this passes 10px
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
         clearTimeout(p.timer);
-        if (e.pointerType !== 'touch' || Math.abs(dy) > Math.abs(dx)) return void (press.current = null);
+        if (Math.abs(dy) > Math.abs(dx) || (e.pointerType !== 'touch' && !awayFromOutline(e.currentTarget, dx, dy))) return void (press.current = null);
+        window.getSelection()?.removeAllRanges();
         p.swiping = true;
         if (e.currentTarget.hasPointerCapture?.(e.pointerId) === false) {
           try {
@@ -214,6 +220,8 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
                     draggable={!coarse && editing !== f.id}
                     {...gestures(f)}
                     onDragStart={(e) => {
+                      const p = press.current;
+                      if (p && awayFromOutline(e.currentTarget, p.dx, p.dy)) return void e.preventDefault(); // a mouse swipe: the pointer handlers delete
                       e.dataTransfer.setData('text/fragment-id', f.id);
                       e.dataTransfer.effectAllowed = 'move';
                     }}

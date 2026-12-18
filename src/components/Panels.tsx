@@ -8,7 +8,8 @@ import { kindLabel, type Strings } from '../i18n';
 import { bookBlocks, toMarkdown } from '../export/markdown';
 import { docxBlob } from '../export/docx';
 import { download, exportBackup, importBackup, safeFileName } from '../export/json';
-import { fileSaveSupported, formatTime, lastCopyAt, saveCopyNow, formatOf, type Autosave, type FileFormat } from '../autosave';
+import { fileSaveSupported, formatTime, lastCopyAt, openBookFile, saveCopyNow, formatOf, type Autosave, type FileFormat } from '../autosave';
+import { isNative } from '../native';
 
 function Modal({ title, onClose, children, t }: { title: string; onClose: () => void; children: ReactNode; t: Strings }) {
   return (
@@ -164,7 +165,21 @@ export function ExportPanel({ book, onClose, onImported, t }: { book: Book; onCl
   );
 }
 
-export function SavePanel({ book, autosave, lang, onClose, t }: { book: Book; autosave: Autosave; lang: string; onClose: () => void; t: Strings }) {
+export function SavePanel({
+  book,
+  autosave,
+  lang,
+  onClose,
+  onOpened,
+  t,
+}: {
+  book: Book;
+  autosave: Autosave;
+  lang: string;
+  onClose: () => void;
+  onOpened: (bookId: string) => void;
+  t: Strings;
+}) {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [format, setFormat] = useState<FileFormat>('json');
   const [copyAt, setCopyAt] = useState(() => lastCopyAt(book.id));
@@ -255,6 +270,18 @@ export function SavePanel({ book, autosave, lang, onClose, t }: { book: Book; au
               </button>
             </>
           )}
+          {isNative() && (
+            <button
+              className="ghost"
+              data-testid="file-open"
+              onClick={run(async () => {
+                const id = await openBookFile();
+                if (id) onOpened(id);
+              })}
+            >
+              {t.openExisting}
+            </button>
+          )}
         </fieldset>
 
         <fieldset>
@@ -280,7 +307,7 @@ export function SavePanel({ book, autosave, lang, onClose, t }: { book: Book; au
 }
 
 const WELCOMED = 'suara-buku:welcomed';
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+const isStandalone = () => isNative() || matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 /** First run on a phone (touch screen, never welcomed before). */
@@ -288,7 +315,7 @@ export const needsWelcome = () =>
   !localStorage.getItem(WELCOMED) && matchMedia('(hover: none) and (pointer: coarse)').matches && !location.search.includes('mock');
 
 /** First run on a phone: offer the home-screen icon, then ask where the book is kept. */
-export function WelcomePanel({ autosave, onDone, t }: { autosave: Autosave; onDone: () => void; t: Strings }) {
+export function WelcomePanel({ autosave, onDone, onOpened, t }: { autosave: Autosave; onDone: () => void; onOpened: (bookId: string) => void; t: Strings }) {
   const [step, setStep] = useState<'icon' | 'save'>(isStandalone() ? 'save' : 'icon');
   const [error, setError] = useState('');
   const prompt = (window as any).__installPrompt as { prompt: () => Promise<void>; userChoice: Promise<unknown> } | undefined;
@@ -307,6 +334,16 @@ export function WelcomePanel({ autosave, onDone, t }: { autosave: Autosave; onDo
   const chooseFolder = async () => {
     try {
       if (await autosave.chooseFile('json')) finish();
+    } catch (e: any) {
+      setError(e?.message ?? String(e));
+    }
+  };
+  const openExisting = async () => {
+    try {
+      const id = await openBookFile();
+      if (!id) return;
+      finish();
+      onOpened(id);
     } catch (e: any) {
       setError(e?.message ?? String(e));
     }
@@ -339,6 +376,11 @@ export function WelcomePanel({ autosave, onDone, t }: { autosave: Autosave; onDo
                 <button className="primary" onClick={chooseFolder} data-testid="welcome-folder">
                   {t.welcomeSaveFolder}
                 </button>
+                {isNative() && (
+                  <button className="ghost" onClick={openExisting} data-testid="welcome-open">
+                    {t.openExisting}
+                  </button>
+                )}
                 <button className="ghost" onClick={finish} data-testid="welcome-app-only">
                   {t.welcomeSaveAppOnly}
                 </button>
