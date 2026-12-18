@@ -59,19 +59,30 @@ export default function App() {
     setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), kind === 'warn' ? 8000 : 2400);
   }, []);
 
-  // Deletes and merges this session, newest last; Undo (under the Menu button) puts them back one by one.
+  // Deletes and merges, newest last; Undo (under the Menu button) puts them back one by one.
+  // Kept per book in localStorage so a reload or closing the app does not lose them.
+  const undoKey = bookId ? `suara-buku:undo:${bookId}` : null;
   const [undos, setUndos] = useState<Fragment[][]>([]);
+  const keepUndos = useCallback(
+    (u: Fragment[][]) => {
+      try {
+        if (undoKey) localStorage.setItem(undoKey, JSON.stringify(u));
+      } catch {} // storage full: Undo still works until reload
+      return u;
+    },
+    [undoKey],
+  );
   const pushUndo = useCallback(
     (text: string, before: Fragment[]) => {
-      setUndos((u) => [...u, before].slice(-MAX_UNDO));
+      setUndos((u) => keepUndos([...u, before].slice(-MAX_UNDO)));
       toast(text);
     },
-    [toast],
+    [toast, keepUndos],
   );
   const undo = () => {
     const before = undos[undos.length - 1];
     if (!before) return;
-    setUndos((u) => u.slice(0, -1));
+    setUndos((u) => keepUndos(u.slice(0, -1)));
     void restoreFragments(before).then(() => toast(t.undone));
   };
 
@@ -108,7 +119,14 @@ export default function App() {
     }
   }, [sectionsQ, sections, activeId, bookId, setActiveId]);
 
-  useEffect(() => setUndos([]), [bookId]); // undo stays within one book
+  // undo stays within one book
+  useEffect(() => {
+    try {
+      setUndos(undoKey ? JSON.parse(localStorage.getItem(undoKey) ?? '[]') : []);
+    } catch {
+      setUndos([]);
+    }
+  }, [undoKey]);
 
   const nums = useMemo(() => numbering(sections), [sections]);
   const autosave = useAutosave(book, t.inbox);
