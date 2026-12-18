@@ -13,6 +13,7 @@ import { ExportPanel, SavePanel, SettingsPanel, WelcomePanel, needsWelcome } fro
 import { useAutosave } from './autosave';
 import { webSpeechSupported } from './speech/webSpeech';
 import { mockEnabled } from './speech/mockEngine';
+import { nativeSpeech } from './speech/nativeAndroid';
 
 const EMPTY_SECTIONS: Section[] = [];
 const EMPTY_FRAGMENTS: Fragment[] = [];
@@ -149,8 +150,13 @@ export default function App() {
 
   const dict = useDictation({ bookId, sections, activeId, settings, onError });
 
+  const onOpened = (id: string) => {
+    void openBook(id);
+    toast(t.openedFile);
+  };
+
   const start = () => {
-    if (!mockEnabled() && settings.engine === 'browser' && !webSpeechSupported()) return onError('unsupported');
+    if (!mockEnabled() && !nativeSpeech() && settings.engine === 'browser' && !webSpeechSupported()) return onError('unsupported');
     if (!mockEnabled() && settings.engine === 'whisper' && !settings.openaiKey) return onError('no-key');
     void dict.start();
   };
@@ -340,9 +346,21 @@ export default function App() {
         ))}
       </div>
 
-      {welcome && book && <WelcomePanel autosave={autosave} onDone={() => setWelcome(false)} t={t} />}
+      {welcome && book && <WelcomePanel autosave={autosave} onDone={() => setWelcome(false)} onOpened={onOpened} t={t} />}
       {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={() => setPanel(null)} t={t} />}
-      {panel === 'save' && <SavePanel book={book} autosave={autosave} lang={settings.lang} onClose={() => setPanel(null)} t={t} />}
+      {panel === 'save' && (
+        <SavePanel
+          book={book}
+          autosave={autosave}
+          lang={settings.lang}
+          onClose={() => setPanel(null)}
+          onOpened={(id) => {
+            setPanel(null);
+            onOpened(id);
+          }}
+          t={t}
+        />
+      )}
       {panel === 'export' && (
         <ExportPanel
           book={book}

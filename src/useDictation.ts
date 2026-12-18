@@ -8,6 +8,7 @@ import type { SpeechEngine } from './speech/engine';
 import { createWebSpeechEngine } from './speech/webSpeech';
 import { createWhisperEngine } from './speech/whisper';
 import { createMockEngine, mockEnabled } from './speech/mockEngine';
+import { createNativeEngine, nativeSpeech } from './speech/nativeAndroid';
 
 export type DictationStatus = 'idle' | 'listening' | 'transcribing';
 
@@ -81,7 +82,9 @@ export function useDictation(o: Opts) {
     };
     const e = mockEnabled()
       ? createMockEngine(handlers)
-      : settings.engine === 'whisper'
+      : nativeSpeech()
+        ? createNativeEngine(handlers)
+        : settings.engine === 'whisper'
         ? createWhisperEngine(handlers, { apiKey: settings.openaiKey, model: settings.whisperModel })
         : createWebSpeechEngine(handlers);
     engine.current = e;
