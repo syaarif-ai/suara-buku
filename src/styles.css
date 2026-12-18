@@ -248,7 +248,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .frag-tools button { border: 0; background: transparent; color: var(--muted); border-radius: 5px; padding: 2px 7px; font-size: 14px; }
 .frag-tools button:hover:not(:disabled) { background: var(--panel); color: var(--ink); }
 .frag-tools .para-toggle.on { color: var(--accent); font-weight: 700; }
-.frag-tools .danger:hover { color: var(--warn); }
+.frag-tools .accept-btn { color: var(--accent); }
+.frag-tools .tool-icon { width: 17px; height: 17px; display: block; }
+.frag-tools .para-toggle.on .tool-icon { stroke-width: 3; }
 .move-select { margin-inline-start: 4px; border: 1px solid var(--line); background: transparent; border-radius: 6px; font-size: 12px; padding: 2px 4px; color: var(--muted); max-width: 200px; }
 .frag-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .frag-edit-bar .hint { margin: 0; flex: 1 1 100%; }
@@ -481,7 +483,7 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14p
   .outline-item .row-count { display: none; }
   .frag-tools button, .row-actions button, .icon-btn, .help-btn { min-width: 44px; min-height: 44px; }
   .frag-tools button { font-size: 26px; line-height: 1; }
-  .frag-tools .merge-btn { font-weight: 700; } /* ⤓ draws thinner than the other icons */
+  .frag-tools .tool-icon { width: 24px; height: 24px; }
   .move-select { min-height: 44px; }
   .ghost, .primary, .seg button, .type-open, .export-list > button { min-height: 44px; }
   .target select { min-height: 44px; }

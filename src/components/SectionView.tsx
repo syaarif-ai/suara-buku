@@ -29,6 +29,13 @@ interface Props {
   onUndoable: (text: string, before: Fragment[]) => void;
 }
 
+// one stroke style for every card tool: text glyphs (¶ ↑ ⤓) differ in size between fonts
+const Icon = ({ d }: { d: string }) => (
+  <svg className="tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
 export function SectionView({ bookId, sectionId, sections, fragments, interim, recording, lang, t, onUndoable }: Props) {
   const [mode, setMode] = useState<'arrange' | 'preview'>('preview');
   const [editing, setEditing] = useState<string | null>(null);
@@ -270,16 +277,16 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
                         title={t.paragraph}
                         onClick={() => updateFragment(f.id, { newParagraph: !f.newParagraph })}
                       >
-                        ¶
+                        <Icon d="M13 4v16M17 4v16M19 4H9.5a4 4 0 0 0 0 8H13" />
                       </button>
                       <button title={t.moveUp} disabled={paraOf.get(f.id) === 0} onClick={() => reorderFragment(f.id, -1)}>
-                        ↑
+                        <Icon d="M12 19V5M6 11l6-6 6 6" />
                       </button>
                       <button title={t.moveDown} disabled={paraOf.get(f.id) === lastPara} onClick={() => reorderFragment(f.id, 1)}>
-                        ↓
+                        <Icon d="M12 5v14M6 13l6 6 6-6" />
                       </button>
                       <button className="merge-btn" title={t.merge} disabled={f === fragments[fragments.length - 1]} onClick={() => void mergeWithNext(f.id).then((before) => before && onUndoable(t.cardsMerged, before))}>
-                        ⤓
+                        <Icon d="M12 4v12M7 11l5 5 5-5M5 20h14" />
                       </button>
                       <select
                         className="move-select"
@@ -300,8 +307,9 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
                             </option>
                           ))}
                       </select>
-                      <button className="danger" title={t.delete} onClick={() => remove(f.id)}>
-                        ×
+                      {/* accept: fold the cards into text, as a tap elsewhere does (delete is a swipe) */}
+                      <button className="accept-btn" title={t.done} onClick={foldCards} data-testid="accept-cards">
+                        <Icon d="M5 12.5l4.5 4.5L19 7" />
                       </button>
                     </div>
                   </li>
