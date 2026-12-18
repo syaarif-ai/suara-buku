@@ -21,8 +21,9 @@ interface Toast {
   id: number;
   text: string;
   kind: 'ok' | 'warn';
-  undo?: () => void;
 }
+
+const MAX_UNDO = 30;
 
 export default function App() {
   const [settings, update] = useSettings();
@@ -52,11 +53,27 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
-  const toast = useCallback((text: string, kind: Toast['kind'] = 'ok', undo?: () => void) => {
+  const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
     const id = ++toastId.current;
-    setToasts((ts) => [...ts.slice(-1), { id, text, kind, undo }]);
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), kind === 'warn' || undo ? 8000 : 2400);
+    setToasts((ts) => [...ts.slice(-1), { id, text, kind }]);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), kind === 'warn' ? 8000 : 2400);
   }, []);
+
+  // Deletes and merges this session, newest last; Undo (under the Menu button) puts them back one by one.
+  const [undos, setUndos] = useState<Fragment[][]>([]);
+  const pushUndo = useCallback(
+    (text: string, before: Fragment[]) => {
+      setUndos((u) => [...u, before].slice(-MAX_UNDO));
+      toast(text);
+    },
+    [toast],
+  );
+  const undo = () => {
+    const before = undos[undos.length - 1];
+    if (!before) return;
+    setUndos((u) => u.slice(0, -1));
+    void restoreFragments(before).then(() => toast(t.undone));
+  };
 
   // First run: make a book with one chapter so dictation can start right away.
   const booting = useRef(false);
@@ -90,6 +107,8 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [sectionsQ, sections, activeId, bookId, setActiveId]);
+
+  useEffect(() => setUndos([]), [bookId]); // undo stays within one book
 
   const nums = useMemo(() => numbering(sections), [sections]);
   const autosave = useAutosave(book, t.inbox);
@@ -204,6 +223,11 @@ export default function App() {
         </div>
       </header>
       {menu && <div className="menu-scrim" onClick={() => setMenu(false)} />}
+      {undos.length > 0 && (
+        <button className="undo-btn" onClick={undo} data-testid="undo" title={`${t.undo} (${undos.length})`}>
+          ↶ {t.undo} <span className="undo-count">{undos.length}</span>
+        </button>
+      )}
 
       <aside className="sidebar">
         <Outline
@@ -227,9 +251,10 @@ export default function App() {
           sections={sections}
           fragments={viewFragments}
           interim={dict.status === 'listening' ? dict.interim : ''}
+          recording={dict.status === 'listening'}
           lang={settings.lang}
           t={t}
-          onUndoable={(text, before) => toast(text, 'ok', () => void restoreFragments(before))}
+          onUndoable={pushUndo}
         />
       </main>
 
@@ -249,18 +274,6 @@ export default function App() {
         {toasts.map((x) => (
           <div key={x.id} className={`toast ${x.kind}`} dir="auto" data-testid="toast">
             {x.text}
-            {x.undo && (
-              <button
-                className="toast-undo"
-                onClick={() => {
-                  x.undo!();
-                  setToasts((ts) => ts.filter((y) => y.id !== x.id));
-                }}
-                data-testid="undo"
-              >
-                {t.undo}
-              </button>
-            )}
           </div>
         ))}
       </div>

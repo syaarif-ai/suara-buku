@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { INBOX, type Fragment, type Lang, type Section } from '../db';
 import { flattenOutline, numbering, pathTo } from '../outline';
 import {
@@ -21,15 +21,45 @@ interface Props {
   sections: Section[];
   fragments: Fragment[];
   interim: string;
+  /** dictation is running: earlier cards fold back into text */
+  recording: boolean;
   lang: Lang;
   t: Strings;
   /** a delete or merge happened: offer Undo that puts `before` back */
   onUndoable: (text: string, before: Fragment[]) => void;
 }
 
-export function SectionView({ bookId, sectionId, sections, fragments, interim, lang, t, onUndoable }: Props) {
+export function SectionView({ bookId, sectionId, sections, fragments, interim, recording, lang, t, onUndoable }: Props) {
   const [mode, setMode] = useState<'arrange' | 'preview'>('preview');
   const [editing, setEditing] = useState<string | null>(null);
+  // Sentences added after this moment show as cards; the rest reads as plain text.
+  const [cardsFrom, setCardsFrom] = useState(Date.now);
+  const foldCards = () => {
+    setCardsFrom(Date.now());
+    setMode('preview');
+  };
+  useEffect(() => {
+    if (recording) foldCards();
+  }, [recording]);
+  useEffect(() => {
+    const onDown = (e: Event) => {
+      // the record bar folds cards only when recording starts (see above), not when it stops
+      if (!(e.target as Element).closest?.('.fragment, .arrange-toggle, .undo-btn, .recordbar')) foldCards();
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, []);
+  // consecutive fragments grouped into plain-text runs and card runs, in book order
+  const runs = useMemo(() => {
+    const out: { cards: boolean; list: Fragment[] }[] = [];
+    for (const f of fragments) {
+      const cards = mode === 'arrange' || f.createdAt >= cardsFrom || editing === f.id;
+      const last = out[out.length - 1];
+      if (last && last.cards === cards) last.list.push(f);
+      else out.push({ cards, list: [f] });
+    }
+    return out;
+  }, [fragments, mode, cardsFrom, editing]);
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
   const splitting = useRef(false);
@@ -47,6 +77,72 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
   }, [fragments]);
   const lastPara = Math.max(0, ...paraOf.values());
   const total = fragments.reduce((n, f) => n + countWords(f.text), 0);
+
+  // Hold a card to edit it; swipe it sideways (touch) to delete it.
+  const press = useRef<{ id: string; x: number; y: number; dx: number; swiping: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const startEdit = (id: string) => {
+    splitting.current = false; // unmount may skip blur, so clear here
+    setEditing(id);
+  };
+  const remove = (id: string) => void deleteFragment(id).then((gone) => gone && onUndoable(t.cardDeleted, [gone]));
+  const endPress = (e: PointerEvent<HTMLLIElement>) => {
+    const p = press.current;
+    press.current = null;
+    if (!p) return;
+    clearTimeout(p.timer);
+    if (!p.swiping) return;
+    const el = e.currentTarget;
+    if (Math.abs(p.dx) > el.offsetWidth * 0.35) {
+      el.style.transform = `translateX(${Math.sign(p.dx) * el.offsetWidth}px)`;
+      remove(p.id);
+    } else {
+      el.style.transition = 'transform 0.15s, opacity 0.15s';
+      el.style.transform = el.style.opacity = '';
+      setTimeout(() => (el.style.transition = ''), 160);
+    }
+  };
+  const gestures = (f: Fragment) => ({
+    onPointerDown: (e: PointerEvent<HTMLLIElement>) => {
+      if (editing === f.id || e.button !== 0 || (e.target as HTMLElement).closest('.frag-tools')) return;
+      clearTimeout(press.current?.timer);
+      press.current = {
+        id: f.id,
+        x: e.clientX,
+        y: e.clientY,
+        dx: 0,
+        swiping: false,
+        timer: setTimeout(() => {
+          press.current = null;
+          navigator.vibrate?.(15);
+          startEdit(f.id);
+        }, 500),
+      };
+    },
+    onPointerMove: (e: PointerEvent<HTMLLIElement>) => {
+      const p = press.current;
+      if (!p || p.id !== f.id) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      if (!p.swiping) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        clearTimeout(p.timer);
+        if (e.pointerType !== 'touch' || Math.abs(dy) > Math.abs(dx)) return void (press.current = null);
+        p.swiping = true;
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId) === false) {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId); // keep the swipe when the finger leaves the card
+          } catch {}
+        }
+      }
+      p.dx = dx;
+      e.currentTarget.style.transform = `translateX(${dx}px)`;
+      e.currentTarget.style.opacity = String(1 - Math.min(0.7, Math.abs(dx) / e.currentTarget.offsetWidth));
+    },
+    onPointerUp: endPress,
+    onPointerCancel: endPress,
+    onContextMenu: (e: { preventDefault: () => void }) => editing !== f.id && e.preventDefault(),
+  });
 
   const submitDraft = async () => {
     const text = draft.trim();
@@ -97,133 +193,141 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, l
 
       {fragments.length === 0 && !interim && <p className="empty">{t.emptySection}</p>}
 
-      {fragments.length === 0 && !interim ? null : mode === 'preview' ? (
-        <div className="prose">
-          {toParagraphs(fragments).map((p, i) => (
-            <p key={i} dir="auto">
-              {p}
-            </p>
-          ))}
-          {interim && (
-            <p className="interim" dir="auto">
-              {interim}
-            </p>
-          )}
-        </div>
-      ) : (
-        <ol className="fragments">
-          {fragments.map((f, i) => (
-            <li
-              key={f.id}
-              className={`fragment ${f.newParagraph ? 'para' : 'joined'}`}
-              draggable={editing !== f.id}
-              onDragStart={(e) => {
-                e.dataTransfer.setData('text/fragment-id', f.id);
-                e.dataTransfer.effectAllowed = 'move';
-              }}
-              data-testid="fragment"
-            >
-              {editing === f.id ? (
-                <div className="frag-edit">
-                  <textarea
-                    dir="auto"
-                    autoFocus
-                    defaultValue={f.text}
-                    rows={Math.max(2, Math.ceil(f.text.length / 70))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                        void updateFragment(f.id, { text: e.currentTarget.value.trim() });
-                        setEditing(null);
-                      }
-                      if (e.key === 'Escape') setEditing(null);
+      {fragments.length === 0 && !interim ? null : (
+        <>
+          {runs.map((run) =>
+            run.cards ? (
+              <ol className="fragments" key={run.list[0].id}>
+                {run.list.map((f) => (
+                  <li
+                    key={f.id}
+                    className={`fragment ${f.newParagraph ? 'para' : 'joined'}`}
+                    draggable={!coarse && editing !== f.id}
+                    {...gestures(f)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/fragment-id', f.id);
+                      e.dataTransfer.effectAllowed = 'move';
                     }}
-                    onBlur={(e) => {
-                      if (splitting.current) return void (splitting.current = false); // the split already saved it
-                      void updateFragment(f.id, { text: e.currentTarget.value.trim() });
-                      setEditing(null);
-                    }}
-                  />
-                  <div className="frag-edit-bar">
-                    <span className="hint">{t.editHint}</span>
-                    {/* keep focus in the box until click; its blur then saves and closes */}
-                    <button
-                      className="ghost"
-                      onPointerDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        // Enter is a plain line break; this cuts a new, indented paragraph at the cursor
-                        const ta = document.activeElement;
-                        if (!(ta instanceof HTMLTextAreaElement)) return;
-                        splitting.current = true;
-                        void splitFragment(f.id, ta.value, ta.selectionStart);
-                        setEditing(null);
-                      }}
-                      data-testid="split-para"
-                    >
-                      {t.splitPara}
-                    </button>
-                    <button className="primary" onPointerDown={(e) => e.preventDefault()} onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
-                      {t.done}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p className="frag-text" dir="auto" onClick={() => {
-                    splitting.current = false; // unmount may skip blur, so clear here
-                    setEditing(f.id);
-                  }} title={t.edit}>
-                  {f.text}
-                </p>
-              )}
-              <div className="frag-tools">
-                <button
-                  className={`para-toggle ${f.newParagraph ? 'on' : ''}`}
-                  title={t.paragraph}
-                  onClick={() => updateFragment(f.id, { newParagraph: !f.newParagraph })}
-                >
-                  ¶
-                </button>
-                <button title={t.moveUp} disabled={paraOf.get(f.id) === 0} onClick={() => reorderFragment(f.id, -1)}>
-                  ↑
-                </button>
-                <button title={t.moveDown} disabled={paraOf.get(f.id) === lastPara} onClick={() => reorderFragment(f.id, 1)}>
-                  ↓
-                </button>
-                <button title={t.merge} disabled={i === fragments.length - 1} onClick={() => void mergeWithNext(f.id).then((before) => before && onUndoable(t.cardsMerged, before))}>
-                  ⤓
-                </button>
-                <select
-                  className="move-select"
-                  value=""
-                  aria-label={t.moveTo}
-                  onChange={(e) => e.target.value && moveFragment(f.id, e.target.value)}
-                  data-testid="move-select"
-                >
-                  <option value="">{t.moveTo}</option>
-                  {!isInbox && <option value={INBOX}>{t.inbox}</option>}
-                  {flat
-                    .filter(({ section: s }) => s.id !== sectionId)
-                    .map(({ section: s, depth }) => (
-                      <option key={s.id} value={s.id}>
-                        {'\u00a0\u00a0'.repeat(depth)}
-                        {label(s)}
-                        {s.title ? ` · ${s.title}` : ''}
-                      </option>
-                    ))}
-                </select>
-                <button className="danger" title={t.delete} onClick={() => void deleteFragment(f.id).then((gone) => gone && onUndoable(t.cardDeleted, [gone]))}>
-                  ×
-                </button>
+                    data-testid="fragment"
+                  >
+                    {editing === f.id ? (
+                      <div className="frag-edit">
+                        <textarea
+                          dir="auto"
+                          autoFocus
+                          defaultValue={f.text}
+                          rows={Math.max(2, Math.ceil(f.text.length / 70))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                              void updateFragment(f.id, { text: e.currentTarget.value.trim() });
+                              setEditing(null);
+                            }
+                            if (e.key === 'Escape') setEditing(null);
+                          }}
+                          onBlur={(e) => {
+                            if (splitting.current) return void (splitting.current = false); // the split already saved it
+                            void updateFragment(f.id, { text: e.currentTarget.value.trim() });
+                            setEditing(null);
+                          }}
+                        />
+                        <div className="frag-edit-bar">
+                          <span className="hint">{t.editHint}</span>
+                          {/* keep focus in the box until click; its blur then saves and closes */}
+                          <button
+                            className="ghost"
+                            onPointerDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              // Enter is a plain line break; this cuts a new, indented paragraph at the cursor
+                              const ta = document.activeElement;
+                              if (!(ta instanceof HTMLTextAreaElement)) return;
+                              splitting.current = true;
+                              void splitFragment(f.id, ta.value, ta.selectionStart);
+                              setEditing(null);
+                            }}
+                            data-testid="split-para"
+                          >
+                            {t.splitPara}
+                          </button>
+                          <button className="primary" onPointerDown={(e) => e.preventDefault()} onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
+                            {t.done}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p
+                        className="frag-text"
+                        dir="auto"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && startEdit(f.id)}
+                        title={t.cardHint}
+                      >
+                        {f.text}
+                      </p>
+                    )}
+                    <div className="frag-tools">
+                      <button
+                        className={`para-toggle ${f.newParagraph ? 'on' : ''}`}
+                        title={t.paragraph}
+                        onClick={() => updateFragment(f.id, { newParagraph: !f.newParagraph })}
+                      >
+                        ¶
+                      </button>
+                      <button title={t.moveUp} disabled={paraOf.get(f.id) === 0} onClick={() => reorderFragment(f.id, -1)}>
+                        ↑
+                      </button>
+                      <button title={t.moveDown} disabled={paraOf.get(f.id) === lastPara} onClick={() => reorderFragment(f.id, 1)}>
+                        ↓
+                      </button>
+                      <button className="merge-btn" title={t.merge} disabled={f === fragments[fragments.length - 1]} onClick={() => void mergeWithNext(f.id).then((before) => before && onUndoable(t.cardsMerged, before))}>
+                        ⤓
+                      </button>
+                      <select
+                        className="move-select"
+                        value=""
+                        aria-label={t.moveTo}
+                        onChange={(e) => e.target.value && moveFragment(f.id, e.target.value)}
+                        data-testid="move-select"
+                      >
+                        <option value="">{t.moveTo}</option>
+                        {!isInbox && <option value={INBOX}>{t.inbox}</option>}
+                        {flat
+                          .filter(({ section: s }) => s.id !== sectionId)
+                          .map(({ section: s, depth }) => (
+                            <option key={s.id} value={s.id}>
+                              {'\u00a0\u00a0'.repeat(depth)}
+                              {label(s)}
+                              {s.title ? ` · ${s.title}` : ''}
+                            </option>
+                          ))}
+                      </select>
+                      <button className="danger" title={t.delete} onClick={() => remove(f.id)}>
+                        ×
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="prose" key={run.list[0].id}>
+                {toParagraphs(run.list).map((p, i) => (
+                  <p key={i} dir="auto">
+                    {p}
+                  </p>
+                ))}
               </div>
-            </li>
-          ))}
-          {interim && (
-            <li className="fragment interim-row">
-              <p className="frag-text interim" dir="auto">
-                {interim}
-              </p>
-            </li>
+            ),
           )}
-        </ol>
+          {interim && (
+            <ol className="fragments">
+              <li className="fragment interim-row">
+                <p className="frag-text interim" dir="auto">
+                  {interim}
+                </p>
+              </li>
+            </ol>
+          )}
+          {runs.some((r) => r.cards) && <p className="hint card-hint">{t.cardHint}</p>}
+        </>
       )}
 
       {fragments.length > 0 && (
