@@ -12,8 +12,8 @@
   --green: #2f5d50;
   --warn: #9a3412;
   --radius: 10px;
-  --ui: 'Inter', system-ui, -apple-system, 'Segoe UI', 'Noto Naskh Arabic', sans-serif;
-  --book: 'Literata', 'Noto Naskh Arabic', Georgia, serif;
+  --ui: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', 'Noto Naskh Arabic', sans-serif;
+  --book: 'Literata Variable', 'Noto Naskh Arabic', Georgia, serif;
   --bar-h: 112px;
   color-scheme: light;
 }
