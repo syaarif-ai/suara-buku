@@ -104,10 +104,14 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
           setFile((f) => ({ ...f, state: 'permission' }));
           return;
         }
+        // A book with no text never replaces the file: the file may be the only copy left.
+        if (!(await db.fragments.where('bookId').equals(l.bookId).count())) return;
         setFile((f) => ({ ...f, state: 'saving' }));
         const blob = await bookFile(l.bookId, formatOf(l.name), titleRef.current);
-        const w = await l.handle.createWritable();
-        await w.write(blob);
+        // keepExistingData: opening the file must not empty it, or a reload mid-write leaves 0 bytes (seen on Android)
+        const w = await l.handle.createWritable({ keepExistingData: true });
+        await w.write({ type: 'write', position: 0, data: blob });
+        await w.truncate(blob.size);
         await w.close();
         setFile({ state: 'saved', at: Date.now(), error: '' });
       } catch (e: any) {
@@ -180,8 +184,14 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [file.state]);
+    // Chrome asks again only after a tap: use the first one anywhere (once, so a "No" is not nagged)
+    const ask = () => void flush(true);
+    document.addEventListener('click', ask, { capture: true, once: true });
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', ask, { capture: true });
+    };
+  }, [file.state, flush]);
 
   const resume = useCallback(() => flush(true), [flush]);
   const unlink = useCallback(async () => {
