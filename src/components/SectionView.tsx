@@ -53,8 +53,10 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
       // the record bar folds cards only when recording starts (see above), not when it stops
       if (!(e.target as Element).closest?.('.fragment, .arrange-toggle, .undo-btn, .recordbar')) foldCards();
     };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
+    // on click, not pointerdown: folding moves everything below the cards, and a fold at
+    // pointerdown made the tap land elsewhere (the first tap on "Type it yourself" did nothing)
+    document.addEventListener('click', onDown, true);
+    return () => document.removeEventListener('click', onDown, true);
   }, []);
   // consecutive fragments grouped into plain-text runs and card runs, in book order
   const runs = useMemo(() => {
@@ -292,7 +294,12 @@ export function SectionView({ bookId, sectionId, sections, fragments, interim, r
                         className="move-select"
                         value=""
                         aria-label={t.moveTo}
-                        onChange={(e) => e.target.value && moveFragment(f.id, e.target.value)}
+                        onChange={(e) => {
+                          const to = e.target.value;
+                          if (!to) return;
+                          const name = to === INBOX ? t.inbox : label(sections.find((s) => s.id === to)!);
+                          void moveFragment(f.id, to).then(() => onUndoable(t.cardMoved.replace('{t}', name), [f]));
+                        }}
                         data-testid="move-select"
                       >
                         <option value="">{t.moveTo}</option>

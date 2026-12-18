@@ -13,11 +13,13 @@ export async function renameBook(id: string, title: string) {
 }
 
 export async function deleteBook(id: string) {
-  await db.transaction('rw', db.books, db.sections, db.fragments, async () => {
+  await db.transaction('rw', [db.books, db.sections, db.fragments, db.fileLinks], async () => {
     await db.fragments.where('bookId').equals(id).delete();
     await db.sections.where('bookId').equals(id).delete();
+    await db.fileLinks.delete(id);
     await db.books.delete(id);
   });
+  localStorage.removeItem(`suara-buku:undo:${id}`);
 }
 
 async function nextOrder<T extends { order: number }>(rows: T[]) {
@@ -127,10 +129,14 @@ export async function reorderFragment(id: string, dir: -1 | 1) {
   const f = await db.fragments.get(id);
   if (!f) return;
   // moves the whole paragraph, as the reader sees it, not one dictated sentence
-  const next = swapParagraph(await sectionFragments(f.bookId, f.sectionId), id, dir);
+  const list = await sectionFragments(f.bookId, f.sectionId);
+  const next = swapParagraph(list, id, dir);
   if (!next) return;
+  // write only what moved: rewriting every card made ↑/↓ slow in a long chapter
+  const was = new Map(list.map((x) => [x.id, x]));
+  const moved = next.filter((x) => was.get(x.id)?.order !== x.order || was.get(x.id)?.newParagraph !== x.newParagraph);
   await db.transaction('rw', db.fragments, async () => {
-    for (const x of next) await db.fragments.update(x.id, { order: x.order, newParagraph: x.newParagraph });
+    for (const x of moved) await db.fragments.update(x.id, { order: x.order, newParagraph: x.newParagraph });
   });
 }
 

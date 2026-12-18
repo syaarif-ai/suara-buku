@@ -10,7 +10,8 @@ interface Props {
   sections: Section[];
   fragments: Fragment[];
   activeId: string;
-  onSelect: (id: string) => void;
+  /** keepOpen: leave the phone drawer open */
+  onSelect: (id: string, keepOpen?: boolean) => void;
   t: Strings;
 }
 
@@ -30,7 +31,7 @@ export function Outline({ bookId, sections, fragments, activeId, onSelect, t }: 
 
   const add = async (kind: SectionKind, parentId: string | null) => {
     const s = await addSection(bookId, kind, '', parentId);
-    onSelect(s.id);
+    onSelect(s.id, true); // keep the drawer open: the name box below is in it
     setEditing(s.id);
   };
 

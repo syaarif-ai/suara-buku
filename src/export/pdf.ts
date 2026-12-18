@@ -1,5 +1,7 @@
 import type { BookBlock } from './markdown';
 
+const appTitle = typeof document === 'undefined' ? '' : document.title;
+
 /**
  * PDF through the browser's print dialog ("Save as PDF"), which also lays out Arabic correctly.
  * The blocks are rendered into a print-only element; the app itself is hidden while printing.
@@ -16,15 +18,10 @@ export function printBlocks(blocks: BookBlock[], docTitle: string) {
     root.appendChild(el);
   });
   document.body.appendChild(root);
-  const oldTitle = document.title;
   document.title = docTitle; // browsers suggest the PDF file name from the page title
-  window.addEventListener(
-    'afterprint',
-    () => {
-      root.remove();
-      document.title = oldTitle;
-    },
-    { once: true },
-  );
+  // Chrome on Android fires afterprint at once, before it renders the pages: so the print-only
+  // element stays (hidden outside print, replaced by the next export) and the title comes back
+  // on the next tap, when the print screen is gone.
+  window.addEventListener('pointerdown', () => (document.title = appTitle), { once: true, capture: true });
   window.print();
 }

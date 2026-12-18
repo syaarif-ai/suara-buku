@@ -34,8 +34,12 @@ export async function importBackup(data: unknown): Promise<string> {
     return ids.get(id)!;
   };
   const bookId = newId();
+  // a restore is a new book: give it a name the book list can tell apart
+  const taken = new Set((await db.books.toArray()).map((x) => x.title));
+  let title = b.book.title;
+  for (let n = 2; taken.has(title); n++) title = `${b.book.title} (${n})`;
   await db.transaction('rw', db.books, db.sections, db.fragments, async () => {
-    await db.books.add({ ...b.book, id: bookId, createdAt: Date.now() });
+    await db.books.add({ ...b.book, title, id: bookId, createdAt: Date.now() });
     await db.sections.bulkAdd(
       b.sections.map((s) => ({ ...s, id: map(s.id), bookId, parentId: s.parentId ? map(s.parentId) : null })),
     );

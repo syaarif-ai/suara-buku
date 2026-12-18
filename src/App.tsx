@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, INBOX, type Fragment, type Section } from './db';
-import { addSection, createBook, renameBook, requestPersistence, restoreFragments } from './actions';
+import { addSection, createBook, deleteBook, renameBook, requestPersistence, restoreFragments } from './actions';
 import { useSettings } from './settings';
 import { kindLabel, strings } from './i18n';
-import { numbering } from './outline';
+import { flattenOutline, numbering } from './outline';
 import { useDictation } from './useDictation';
 import { Outline } from './components/Outline';
 import { SectionView } from './components/SectionView';
@@ -89,6 +89,7 @@ export default function App() {
   // First run: make a book with one chapter so dictation can start right away.
   const booting = useRef(false);
   useEffect(() => {
+    if (books?.length) booting.current = false; // deleting the last book later makes a fresh one again
     if (books && books.length === 0 && !booting.current) {
       booting.current = true;
       void (async () => {
@@ -166,6 +167,42 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Android Back closes an open panel, menu or drawer instead of leaving the app: opening one
+  // adds a history entry, Back pops it. Closing one on screen takes our entry back off again.
+  const overlay = !!panel || sidebar || menu;
+  const overlayNow = useRef(overlay);
+  overlayNow.current = overlay;
+  const ownBack = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      if (ownBack.current) {
+        ownBack.current = false; // our own back() below, not the user's
+        if (overlayNow.current) history.pushState({ overlay: true }, ''); // one opened meanwhile
+        return;
+      }
+      setPanel(null);
+      setSidebar(false);
+      setMenu(false);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    if (ownBack.current) return; // its popstate will re-add the entry if needed
+    if (overlay && !history.state?.overlay) history.pushState({ overlay: true }, '');
+    if (!overlay && history.state?.overlay) {
+      ownBack.current = true;
+      history.back();
+    }
+  }, [overlay]);
+
+  // Open a book at its first chapter: the Inbox is usually empty and made a full book look empty.
+  const openBook = async (id: string) => {
+    const first = flattenOutline(await db.sections.where('bookId').equals(id).toArray())[0];
+    update({ bookId: id });
+    setActiveId(first?.section.id ?? INBOX);
+  };
+
   const viewFragments = useMemo(
     () => fragments.filter((f) => f.sectionId === activeId).sort((a, b) => a.order - b.order),
     [fragments, activeId],
@@ -202,9 +239,14 @@ export default function App() {
               const ch = await addSection(b.id, 'chapter', '', null);
               update({ bookId: b.id });
               setActiveId(ch.id);
+            } else if (e.target.value === '__delete') {
+              e.target.value = book.id;
+              if (!confirm(t.confirmDeleteBook.replace('{t}', book.title))) return;
+              const other = books.find((b) => b.id !== book.id);
+              if (other) await openBook(other.id);
+              await deleteBook(book.id); // the last book: first run makes a fresh one
             } else {
-              update({ bookId: e.target.value });
-              setActiveId(INBOX);
+              await openBook(e.target.value);
             }
           }}
         >
@@ -214,6 +256,7 @@ export default function App() {
             </option>
           ))}
           <option value="__new">＋ {t.newBook}</option>
+          <option value="__delete">× {t.deleteBook}</option>
         </select>
         <span className="spacer" />
         {/* phones: these collapse behind one Menu button */}
@@ -253,9 +296,9 @@ export default function App() {
           sections={sections}
           fragments={fragments}
           activeId={activeId}
-          onSelect={(id) => {
+          onSelect={(id, keepOpen) => {
             setActiveId(id);
-            setSidebar(false);
+            if (!keepOpen) setSidebar(false);
           }}
           t={t}
         />
@@ -304,8 +347,7 @@ export default function App() {
           book={book}
           onClose={() => setPanel(null)}
           onImported={(id) => {
-            update({ bookId: id });
-            setActiveId(INBOX);
+            void openBook(id);
             setPanel(null);
             toast(t.importDone);
           }}

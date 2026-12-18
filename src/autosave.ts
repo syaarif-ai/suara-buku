@@ -215,7 +215,7 @@ export async function saveCopyNow(book: Book) {
       await navigator.share({ files: [f], title: book.title });
     } catch (e: any) {
       if (e?.name === 'AbortError') return false;
-      throw e;
+      download(name, blob); // Chrome on Android refuses to share .json files (NotAllowedError)
     }
   } else {
     download(name, blob);

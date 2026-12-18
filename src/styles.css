@@ -20,6 +20,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* no pull-to-refresh: a downward drag while arranging cards reloaded the app */
+html, body { overscroll-behavior-y: contain; }
 body {
   background: var(--paper);
   color: var(--ink);
@@ -482,6 +484,9 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14p
   .row-actions { display: flex; }
   .outline-item .row-count { display: none; }
   .frag-tools button, .row-actions button, .icon-btn, .help-btn { min-width: 44px; min-height: 44px; }
+  /* the 44px tools crushed the title to one letter: put them on their own line */
+  .outline-item { flex-wrap: wrap; }
+  .outline-item .row-actions { flex: 1 1 100%; justify-content: flex-end; }
   .frag-tools button { font-size: 26px; line-height: 1; }
   .frag-tools .tool-icon { width: 24px; height: 24px; }
   .move-select { min-height: 44px; }
