@@ -171,6 +171,18 @@ export function useAutosave(book: Book | undefined, inboxTitle: string): Autosav
     [book],
   );
 
+  // Linked file not writable yet: ask before leaving. Browsers show their own generic text, and phones
+  // may skip this entirely when the app is swiped away.
+  useEffect(() => {
+    if (file.state !== 'permission') return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [file.state]);
+
   const resume = useCallback(() => flush(true), [flush]);
   const unlink = useCallback(async () => {
     if (bookId) await db.fileLinks.delete(bookId);
